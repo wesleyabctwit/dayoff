@@ -40,6 +40,10 @@ export default function AdminDashboard() {
   const [selectedMonth, setSelectedMonth] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("");
   const [selectedType, setSelectedType] = useState("");
+  const [employeeFilters, setEmployeeFilters] = useState({
+    status: "",
+    department: "",
+  });
 
   // 排序狀態
   const [sortField, setSortField] = useState("createdAt");
@@ -96,6 +100,12 @@ export default function AdminDashboard() {
       if (sortField) {
         params.append("sortField", sortField);
         params.append("sortDirection", sortDirection);
+      }
+      if (employeeFilters.status) {
+        params.append("status", employeeFilters.status);
+      }
+      if (employeeFilters.department) {
+        params.append("department", employeeFilters.department);
       }
 
       fetch(`/api/admin-dashboard/employees?${params.toString()}`)
@@ -169,6 +179,7 @@ export default function AdminDashboard() {
     selectedType,
     sortField,
     sortDirection,
+    employeeFilters,
   ]);
 
   // 處理新增員工表單提交
@@ -194,27 +205,44 @@ export default function AdminDashboard() {
       育嬰假: formData.get("育嬰假") as string,
       產假: formData.get("產假") as string,
       婚假: formData.get("婚假") as string,
+      // 各種假別的剩餘天數
+      剩餘特休: formData.get("剩餘特休") as string,
+      剩餘補休: formData.get("剩餘補休") as string,
+      剩餘事假: formData.get("剩餘事假") as string,
+      剩餘病假: formData.get("剩餘病假") as string,
+      剩餘喪假: formData.get("剩餘喪假") as string,
+      剩餘育嬰假: formData.get("剩餘育嬰假") as string,
+      剩餘產假: formData.get("剩餘產假") as string,
+      剩餘婚假: formData.get("剩餘婚假") as string,
       notes: (formData.get("notes") as string) || "",
+      status: formData.get("status") as string,
+      terminationDate: formData.get("terminationDate") as string,
+      role: formData.get("role") as string,
     };
 
     try {
+      const method = isEditMode ? "PUT" : "POST";
       const res = await fetch("/api/admin-dashboard/employees", {
-        method: "POST",
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
 
       const result = await res.json();
       if (result.success) {
-        alert("員工新增成功！");
+        alert(isEditMode ? "員工更新成功！" : "員工新增成功！");
         form.reset();
         // 如果目前在員工管理分頁，重新載入資料
         if (tab === "employees") {
           setTab("overview"); // 先切換
           setTimeout(() => setTab("employees"), 100); // 再切回來觸發重新載入
         }
+        // 編輯模式完成後回到員工管理頁面
+        if (isEditMode) {
+          setTab("employees");
+        }
       } else {
-        setError(result.message || "新增失敗");
+        setError(result.message || (isEditMode ? "更新失敗" : "新增失敗"));
       }
     } catch {
       setError("伺服器錯誤");
@@ -338,6 +366,14 @@ export default function AdminDashboard() {
     return sortDirection === "asc" ? "↑" : "↓";
   };
 
+  // 處理員工篩選條件變更
+  const handleEmployeeFilterChange = (filters: {
+    status: string;
+    department: string;
+  }) => {
+    setEmployeeFilters(filters);
+  };
+
   // 處理編輯員工
   const handleEditEmployee = (employee: EmployeeItem) => {
     setEditingEmployee(employee);
@@ -356,39 +392,9 @@ export default function AdminDashboard() {
   const handleReset = () => {
     if (isEditMode && editingEmployee) {
       // 編輯模式：恢復到原始資料
-      const form = document.querySelector(
-        "#add-employee form"
-      ) as HTMLFormElement;
-      if (form) {
-        (form.querySelector('[name="name"]') as HTMLInputElement).value =
-          editingEmployee.name;
-        (form.querySelector('[name="email"]') as HTMLInputElement).value =
-          editingEmployee.email;
-        (form.querySelector('[name="password"]') as HTMLInputElement).value =
-          editingEmployee.password;
-        (form.querySelector('[name="hireDate"]') as HTMLInputElement).value =
-          editingEmployee.hireDate;
-        (form.querySelector('[name="department"]') as HTMLSelectElement).value =
-          editingEmployee.department;
-        (form.querySelector('[name="特休"]') as HTMLInputElement).value =
-          editingEmployee.特休.toString();
-        (form.querySelector('[name="補休"]') as HTMLInputElement).value =
-          editingEmployee.補休.toString();
-        (form.querySelector('[name="事假"]') as HTMLInputElement).value =
-          editingEmployee.事假.toString();
-        (form.querySelector('[name="病假"]') as HTMLInputElement).value =
-          editingEmployee.病假.toString();
-        (form.querySelector('[name="喪假"]') as HTMLInputElement).value =
-          editingEmployee.喪假.toString();
-        (form.querySelector('[name="育嬰假"]') as HTMLInputElement).value =
-          editingEmployee.育嬰假.toString();
-        (form.querySelector('[name="產假"]') as HTMLInputElement).value =
-          editingEmployee.產假.toString();
-        (form.querySelector('[name="婚假"]') as HTMLInputElement).value =
-          editingEmployee.婚假.toString();
-        (form.querySelector('[name="notes"]') as HTMLTextAreaElement).value =
-          editingEmployee.notes;
-      }
+      // Since the form is now a controlled component,
+      // we can just reset the state to the original employee data.
+      // The form fields will update automatically.
     } else {
       // 新增模式：清空表單
       const form = document.querySelector(
@@ -669,6 +675,7 @@ export default function AdminDashboard() {
               getSortIcon={getSortIcon}
               handleAddEmployee={handleAddEmployee}
               handleEditEmployee={handleEditEmployee}
+              handleFilterChange={handleEmployeeFilterChange}
             />
           )}
           {/* 請假審核頁面 */}
@@ -854,6 +861,28 @@ export default function AdminDashboard() {
           font-weight: 600;
           border-bottom: 2px solid #dee2e6;
           padding-bottom: 0.5rem;
+        }
+        .form-group select {
+          background-color: #fff;
+          border: 2px solid #e1e5e9;
+          border-radius: 6px;
+          padding: 0.75rem;
+          font-size: 1rem;
+          width: 100%;
+          transition: all 0.3s ease;
+          appearance: none;
+          background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+          background-position: right 0.5rem center;
+          background-repeat: no-repeat;
+          background-size: 1.5em 1.5em;
+        }
+        .form-group select:focus {
+          outline: none;
+          border-color: #667eea;
+          box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        .form-group select:hover {
+          border-color: #c7d2fe;
         }
         .form-group input[type="number"] {
           background-color: #fff;

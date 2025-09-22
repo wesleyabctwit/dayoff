@@ -50,6 +50,11 @@ export type EmployeeItem = {
   剩餘產假: number;
   剩餘婚假: number;
   notes: string;
+  status: "試用期" | "在職" | "已離職" | "留職停薪";
+  terminationDate?: string;
+  role: "管理者" | "員工";
+  created_at?: string;
+  updated_at?: string;
 };
 
 export type RequestItem = {

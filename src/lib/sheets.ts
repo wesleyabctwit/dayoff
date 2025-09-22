@@ -38,6 +38,11 @@ export type EmployeeRow = {
   剩餘產假?: string; // 產假剩餘天數
   剩餘婚假?: string; // 婚假剩餘天數
   notes?: string;
+  status?: "試用期" | "在職" | "已離職" | "留職停薪"; // 員工狀態
+  terminationDate?: string; // 離職日
+  role?: "管理者" | "員工"; // 新增角色欄位
+  created_at?: string; // 建立時間
+  updated_at?: string; // 更新時間
 };
 
 export type LeaveRequestRow = {
@@ -69,9 +74,11 @@ const EMPLOYEES_HEADERS: Array<keyof EmployeeRow> = [
   "id",
   "name",
   "email",
-  "password", // 新增密碼欄位
   "hireDate",
   "department",
+  "role", // 角色欄位
+  "status",
+  "password", // 密碼欄位
   // 各種假別的天數設定
   "特休",
   "補休",
@@ -91,7 +98,13 @@ const EMPLOYEES_HEADERS: Array<keyof EmployeeRow> = [
   "剩餘產假",
   "剩餘婚假",
   "notes",
+  "terminationDate",
+  "created_at",
+  "updated_at",
 ];
+
+const DEPARTMENTS_SHEET_TITLE = "departments";
+const DEPARTMENTS_HEADERS = ["name"];
 
 const LEAVE_REQUESTS_SHEET_TITLE = "leave_requests";
 const LEAVE_REQUESTS_HEADERS: Array<keyof LeaveRequestRow> = [
@@ -177,6 +190,10 @@ async function getEmployeesSheet(): Promise<GoogleSpreadsheetWorksheet> {
   return ensureSheet(EMPLOYEES_SHEET_TITLE, EMPLOYEES_HEADERS as string[]);
 }
 
+async function getDepartmentsSheet(): Promise<GoogleSpreadsheetWorksheet> {
+  return ensureSheet(DEPARTMENTS_SHEET_TITLE, DEPARTMENTS_HEADERS);
+}
+
 async function getLeaveRequestsSheet(): Promise<GoogleSpreadsheetWorksheet> {
   return ensureSheet(
     LEAVE_REQUESTS_SHEET_TITLE,
@@ -230,7 +247,30 @@ export async function readEmployees(): Promise<EmployeeRow[]> {
     剩餘產假: safeGet(r, "剩餘產假"),
     剩餘婚假: safeGet(r, "剩餘婚假"),
     notes: safeGet(r, "notes"),
+    status: safeGet(r, "status") as EmployeeRow["status"],
+    terminationDate: safeGet(r, "terminationDate"),
+    role: (safeGet(r, "role") as EmployeeRow["role"]) || "員工", // 新增角色欄位
+    created_at: safeGet(r, "created_at"),
+    updated_at: safeGet(r, "updated_at"),
   }));
+}
+
+export async function readDepartments(): Promise<string[]> {
+  const sheet = await getDepartmentsSheet();
+  await sheet.loadHeaderRow();
+
+  if (!sheet.headerValues || sheet.headerValues.length === 0) {
+    await sheet.setHeaderRow(DEPARTMENTS_HEADERS);
+    // Add default departments if sheet is new
+    await sheet.addRow({ name: "技術部" });
+    await sheet.addRow({ name: "行銷部" });
+    await sheet.addRow({ name: "人事部" });
+    await sheet.addRow({ name: "財務部" });
+    return ["技術部", "行銷部", "人事部", "財務部"];
+  }
+
+  const rows = await sheet.getRows();
+  return rows.map((r) => safeGet(r, "name")).filter(Boolean);
 }
 
 export async function getFirstEmployee(): Promise<EmployeeRow | null> {
@@ -423,6 +463,8 @@ export async function updateEmployeeRemainingDays(
       剩餘產假: safeGet(row, "剩餘產假"),
       剩餘婚假: safeGet(row, "剩餘婚假"),
       notes: safeGet(row, "notes"),
+      created_at: safeGet(row, "created_at"),
+      updated_at: safeGet(row, "updated_at"),
     };
   }
   return null;
@@ -469,6 +511,8 @@ export async function restoreEmployeeRemainingDays(
       剩餘產假: safeGet(row, "剩餘產假"),
       剩餘婚假: safeGet(row, "剩餘婚假"),
       notes: safeGet(row, "notes"),
+      created_at: safeGet(row, "created_at"),
+      updated_at: safeGet(row, "updated_at"),
     };
   }
   return null;
@@ -506,6 +550,11 @@ export async function updateEmployee(
       "剩餘產假",
       "剩餘婚假",
       "notes",
+      "status",
+      "terminationDate",
+      "role", // 新增角色欄位
+      "created_at",
+      "updated_at",
     ];
 
     for (const key of allowedKeys) {
@@ -517,6 +566,12 @@ export async function updateEmployee(
         );
       }
     }
+
+    // 設定更新時間
+    (row as unknown as { set: (k: string, v: string) => void }).set(
+      "updated_at",
+      new Date().toISOString()
+    );
 
     await row.save();
 
@@ -544,6 +599,11 @@ export async function updateEmployee(
       剩餘產假: safeGet(row, "剩餘產假"),
       剩餘婚假: safeGet(row, "剩餘婚假"),
       notes: safeGet(row, "notes"),
+      status: safeGet(row, "status") as EmployeeRow["status"],
+      terminationDate: safeGet(row, "terminationDate"),
+      role: (safeGet(row, "role") as EmployeeRow["role"]) || "員工", // 新增角色欄位
+      created_at: safeGet(row, "created_at"),
+      updated_at: safeGet(row, "updated_at"),
     };
   }
   return null;
@@ -567,6 +627,7 @@ export async function addEmployee(
     if (!Number.isNaN(id)) maxId = Math.max(maxId, id);
   }
   const newId = maxId + 1;
+  const nowIso = new Date().toISOString();
 
   const row: EmployeeRow = {
     id: String(newId),
@@ -594,6 +655,11 @@ export async function addEmployee(
     剩餘產假: partial.剩餘產假 || partial.產假,
     剩餘婚假: partial.剩餘婚假 || partial.婚假,
     notes: partial.notes,
+    status: partial.status || "在職",
+    terminationDate: partial.terminationDate || "",
+    role: partial.role || "員工", // 新增角色欄位
+    created_at: nowIso,
+    updated_at: "",
   };
   await sheet.addRow(row as unknown as Record<string, string>);
   return row;

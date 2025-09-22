@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { EmployeeItem } from "../types";
 
 interface EmployeeManagementTabProps {
@@ -8,6 +8,7 @@ interface EmployeeManagementTabProps {
   getSortIcon: (field: string) => string;
   handleAddEmployee: () => void;
   handleEditEmployee: (employee: EmployeeItem) => void;
+  handleFilterChange: (filters: { status: string; department: string }) => void;
 }
 
 const EmployeeManagementTab: React.FC<EmployeeManagementTabProps> = ({
@@ -17,7 +18,31 @@ const EmployeeManagementTab: React.FC<EmployeeManagementTabProps> = ({
   getSortIcon,
   handleAddEmployee,
   handleEditEmployee,
+  handleFilterChange,
 }) => {
+  const [departments, setDepartments] = useState<string[]>([]);
+  const [filters, setFilters] = useState({ status: "", department: "" });
+
+  useEffect(() => {
+    const fetchDepartments = async () => {
+      try {
+        const res = await fetch("/api/departments");
+        if (!res.ok) throw new Error("Failed to fetch departments");
+        const data = await res.json();
+        setDepartments(data);
+      } catch (error) {
+        console.error(error);
+      }
+    };
+    fetchDepartments();
+  }, []);
+
+  const onFilterChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const newFilters = { ...filters, [e.target.name]: e.target.value };
+    setFilters(newFilters);
+    handleFilterChange(newFilters);
+  };
+
   if (loading) {
     return (
       <div
@@ -42,6 +67,39 @@ const EmployeeManagementTab: React.FC<EmployeeManagementTabProps> = ({
             新增員工
           </button>
         </div>
+        <div className="filter-controls">
+          <div className="filter-group">
+            <label htmlFor="status-filter">員工狀態</label>
+            <select
+              id="status-filter"
+              name="status"
+              onChange={onFilterChange}
+              value={filters.status}
+            >
+              <option value="">所有狀態</option>
+              <option value="試用期">試用期</option>
+              <option value="在職">在職</option>
+              <option value="留職停薪">留職停薪</option>
+              <option value="已離職">已離職</option>
+            </select>
+          </div>
+          <div className="filter-group">
+            <label htmlFor="department-filter">部門</label>
+            <select
+              id="department-filter"
+              name="department"
+              onChange={onFilterChange}
+              value={filters.department}
+            >
+              <option value="">所有部門</option>
+              {departments.map((dept) => (
+                <option key={dept} value={dept}>
+                  {dept}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
         <div id="employee-list" className="table-container">
           {employees.length === 0 ? (
             <span>尚無員工資料</span>
@@ -64,6 +122,18 @@ const EmployeeManagementTab: React.FC<EmployeeManagementTabProps> = ({
                   </th>
                   <th
                     className="sortable-header"
+                    onClick={() => handleSort("status")}
+                  >
+                    狀態 {getSortIcon("status")}
+                  </th>
+                  <th
+                    className="sortable-header"
+                    onClick={() => handleSort("role")}
+                  >
+                    角色 {getSortIcon("role")}
+                  </th>
+                  <th
+                    className="sortable-header"
                     onClick={() => handleSort("hireDate")}
                   >
                     到職日 {getSortIcon("hireDate")}
@@ -73,6 +143,12 @@ const EmployeeManagementTab: React.FC<EmployeeManagementTabProps> = ({
                     onClick={() => handleSort("department")}
                   >
                     部門 {getSortIcon("department")}
+                  </th>
+                  <th
+                    className="sortable-header"
+                    onClick={() => handleSort("terminationDate")}
+                  >
+                    離職日 {getSortIcon("terminationDate")}
                   </th>
                   <th
                     className="sortable-header"
@@ -128,6 +204,18 @@ const EmployeeManagementTab: React.FC<EmployeeManagementTabProps> = ({
                   >
                     備註 {getSortIcon("notes")}
                   </th>
+                  <th
+                    className="sortable-header"
+                    onClick={() => handleSort("created_at")}
+                  >
+                    建立時間 {getSortIcon("created_at")}
+                  </th>
+                  <th
+                    className="sortable-header"
+                    onClick={() => handleSort("updated_at")}
+                  >
+                    更新時間 {getSortIcon("updated_at")}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -143,8 +231,11 @@ const EmployeeManagementTab: React.FC<EmployeeManagementTabProps> = ({
                     </td>
                     <td>{emp.name}</td>
                     <td>{emp.email}</td>
+                    <td>{emp.status}</td>
+                    <td>{emp.role}</td>
                     <td>{emp.hireDate}</td>
                     <td>{emp.department}</td>
+                    <td>{emp.terminationDate}</td>
                     <td>
                       {emp.剩餘特休}/{emp.特休}
                     </td>
@@ -170,6 +261,28 @@ const EmployeeManagementTab: React.FC<EmployeeManagementTabProps> = ({
                       {emp.剩餘婚假}/{emp.婚假}
                     </td>
                     <td>{emp.notes}</td>
+                    <td>
+                      {emp.created_at
+                        ? new Date(emp.created_at).toLocaleString("zh-TW", {
+                            year: "numeric",
+                            month: "2-digit",
+                            day: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : "N/A"}
+                    </td>
+                    <td>
+                      {emp.updated_at
+                        ? new Date(emp.updated_at).toLocaleString("zh-TW", {
+                            year: "numeric",
+                            month: "2-digit",
+                            day: "2-digit",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })
+                        : "N/A"}
+                    </td>
                   </tr>
                 ))}
               </tbody>

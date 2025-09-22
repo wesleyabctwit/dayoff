@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { EmployeeItem } from "../types";
 
 interface AddEditEmployeeFormProps {
@@ -18,6 +18,47 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
   addEmployee,
   handleReset,
 }) => {
+  const [departments, setDepartments] = useState<string[]>([]);
+  const [formData, setFormData] = useState<Partial<EmployeeItem>>({});
+
+  useEffect(() => {
+    if (isEditMode && editingEmployee) {
+      setFormData(editingEmployee);
+    } else {
+      setFormData({
+        department: "",
+        status: "在職",
+        role: "員工",
+        terminationDate: "",
+        notes: "",
+      });
+    }
+  }, [isEditMode, editingEmployee]);
+
+  useEffect(() => {
+    const fetchDepartments = async () => {
+      try {
+        const res = await fetch("/api/departments");
+        if (!res.ok) throw new Error("Failed to fetch departments");
+        const data = await res.json();
+        setDepartments(data);
+      } catch (error) {
+        console.error(error);
+        // Set default departments as a fallback
+        setDepartments(["技術部", "行銷部", "人事部", "財務部"]);
+      }
+    };
+    fetchDepartments();
+  }, []);
+
+  const handleChange = (
+    e: React.ChangeEvent<
+      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+    >
+  ) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
+
   return (
     <div id="add-employee" className="tab-content">
       <div className="card">
@@ -32,7 +73,8 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                 id="new-employee-name"
                 name="name"
                 required
-                defaultValue={isEditMode ? editingEmployee?.name : ""}
+                value={formData.name || ""}
+                onChange={handleChange}
               />
             </div>
             <div className="form-group">
@@ -44,7 +86,8 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                 required
                 readOnly={isEditMode}
                 className={isEditMode ? "readonly" : ""}
-                defaultValue={isEditMode ? editingEmployee?.email : ""}
+                value={formData.email || ""}
+                onChange={handleChange}
               />
               {isEditMode && (
                 <small className="form-help">Email 不可修改</small>
@@ -59,7 +102,8 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                 id="new-employee-password"
                 name="password"
                 required
-                defaultValue={isEditMode ? editingEmployee?.password : ""}
+                value={formData.password || ""}
+                onChange={handleChange}
               />
             </div>
             <div className="form-group">
@@ -69,7 +113,8 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                 id="new-employee-hire-date"
                 name="hireDate"
                 required
-                defaultValue={isEditMode ? editingEmployee?.hireDate : ""}
+                value={formData.hireDate || ""}
+                onChange={handleChange}
               />
             </div>
           </div>
@@ -80,16 +125,55 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                 id="new-employee-department"
                 name="department"
                 required
-                defaultValue={isEditMode ? editingEmployee?.department : ""}
+                value={formData.department || ""}
+                onChange={handleChange}
               >
                 <option value="">請選擇部門</option>
-                <option value="技術部">技術部</option>
-                <option value="行銷部">行銷部</option>
-                <option value="人事部">人事部</option>
-                <option value="財務部">財務部</option>
+                {departments.map((dept) => (
+                  <option key={dept} value={dept}>
+                    {dept}
+                  </option>
+                ))}
               </select>
             </div>
-            <div className="form-group">{/* 空白欄位保持對齊 */}</div>
+            <div className="form-group">
+              <label htmlFor="new-employee-status">員工狀態</label>
+              <select
+                id="new-employee-status"
+                name="status"
+                required
+                value={formData.status || "在職"}
+                onChange={handleChange}
+              >
+                <option value="試用期">試用期</option>
+                <option value="在職">在職</option>
+                <option value="留職停薪">留職停薪</option>
+                <option value="已離職">已離職</option>
+              </select>
+            </div>
+            <div className="form-group">
+              <label htmlFor="new-employee-role">角色</label>
+              <select
+                id="new-employee-role"
+                name="role"
+                required
+                value={formData.role || "員工"}
+                onChange={handleChange}
+              >
+                <option value="員工">員工</option>
+                <option value="管理者">管理者</option>
+              </select>
+            </div>
+          </div>
+          <div className="form-group">
+            <label htmlFor="new-employee-termination-date">離職日</label>
+            <input
+              type="date"
+              id="new-employee-termination-date"
+              name="terminationDate"
+              value={formData.terminationDate || ""}
+              onChange={handleChange}
+            />
           </div>
 
           <div className="form-section-two-cols">
@@ -104,9 +188,9 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                     name="剩餘特休"
                     min={0}
                     max={365}
-                    defaultValue={
-                      isEditMode ? Number(editingEmployee?.剩餘特休 || 0) : 0
-                    }
+                    step="0.5"
+                    value={formData.剩餘特休 || 0}
+                    onChange={handleChange}
                   />
                 </div>
                 <div className="form-group">
@@ -117,9 +201,9 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                     name="剩餘補休"
                     min={0}
                     max={365}
-                    defaultValue={
-                      isEditMode ? Number(editingEmployee?.剩餘補休 || 0) : 0
-                    }
+                    step="0.5"
+                    value={formData.剩餘補休 || 0}
+                    onChange={handleChange}
                   />
                 </div>
               </div>
@@ -132,9 +216,9 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                     name="剩餘事假"
                     min={0}
                     max={365}
-                    defaultValue={
-                      isEditMode ? Number(editingEmployee?.剩餘事假 || 0) : 0
-                    }
+                    step="0.5"
+                    value={formData.剩餘事假 || 0}
+                    onChange={handleChange}
                   />
                 </div>
                 <div className="form-group">
@@ -145,9 +229,9 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                     name="剩餘病假"
                     min={0}
                     max={365}
-                    defaultValue={
-                      isEditMode ? Number(editingEmployee?.剩餘病假 || 0) : 0
-                    }
+                    step="0.5"
+                    value={formData.剩餘病假 || 0}
+                    onChange={handleChange}
                   />
                 </div>
               </div>
@@ -160,9 +244,9 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                     name="剩餘喪假"
                     min={0}
                     max={365}
-                    defaultValue={
-                      isEditMode ? Number(editingEmployee?.剩餘喪假 || 0) : 0
-                    }
+                    step="0.5"
+                    value={formData.剩餘喪假 || 0}
+                    onChange={handleChange}
                   />
                 </div>
                 <div className="form-group">
@@ -173,9 +257,9 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                     name="剩餘育嬰假"
                     min={0}
                     max={365}
-                    defaultValue={
-                      isEditMode ? Number(editingEmployee?.剩餘育嬰假 || 0) : 0
-                    }
+                    step="0.5"
+                    value={formData.剩餘育嬰假 || 0}
+                    onChange={handleChange}
                   />
                 </div>
               </div>
@@ -188,9 +272,9 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                     name="剩餘產假"
                     min={0}
                     max={365}
-                    defaultValue={
-                      isEditMode ? Number(editingEmployee?.剩餘產假 || 0) : 0
-                    }
+                    step="0.5"
+                    value={formData.剩餘產假 || 0}
+                    onChange={handleChange}
                   />
                 </div>
                 <div className="form-group">
@@ -201,9 +285,9 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                     name="剩餘婚假"
                     min={0}
                     max={365}
-                    defaultValue={
-                      isEditMode ? Number(editingEmployee?.剩餘婚假 || 0) : 0
-                    }
+                    step="0.5"
+                    value={formData.剩餘婚假 || 0}
+                    onChange={handleChange}
                   />
                 </div>
               </div>
@@ -220,9 +304,9 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                     name="特休"
                     min={0}
                     max={30}
-                    defaultValue={
-                      isEditMode ? Number(editingEmployee?.特休 || 0) : 14
-                    }
+                    step="0.5"
+                    value={formData.特休 || 0}
+                    onChange={handleChange}
                     required
                   />
                 </div>
@@ -234,9 +318,9 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                     name="補休"
                     min={0}
                     max={30}
-                    defaultValue={
-                      isEditMode ? Number(editingEmployee?.補休 || 0) : 0
-                    }
+                    step="0.5"
+                    value={formData.補休 || 0}
+                    onChange={handleChange}
                     required
                   />
                 </div>
@@ -250,9 +334,9 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                     name="事假"
                     min={0}
                     max={30}
-                    defaultValue={
-                      isEditMode ? Number(editingEmployee?.事假 || 0) : 7
-                    }
+                    step="0.5"
+                    value={formData.事假 || 0}
+                    onChange={handleChange}
                     required
                   />
                 </div>
@@ -264,9 +348,9 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                     name="病假"
                     min={0}
                     max={30}
-                    defaultValue={
-                      isEditMode ? Number(editingEmployee?.病假 || 0) : 5
-                    }
+                    step="0.5"
+                    value={formData.病假 || 0}
+                    onChange={handleChange}
                     required
                   />
                 </div>
@@ -280,9 +364,9 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                     name="喪假"
                     min={0}
                     max={30}
-                    defaultValue={
-                      isEditMode ? Number(editingEmployee?.喪假 || 0) : 3
-                    }
+                    step="0.5"
+                    value={formData.喪假 || 0}
+                    onChange={handleChange}
                     required
                   />
                 </div>
@@ -294,9 +378,9 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                     name="育嬰假"
                     min={0}
                     max={30}
-                    defaultValue={
-                      isEditMode ? Number(editingEmployee?.育嬰假 || 0) : 0
-                    }
+                    step="0.5"
+                    value={formData.育嬰假 || 0}
+                    onChange={handleChange}
                     required
                   />
                 </div>
@@ -310,9 +394,9 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                     name="產假"
                     min={0}
                     max={30}
-                    defaultValue={
-                      isEditMode ? Number(editingEmployee?.產假 || 0) : 0
-                    }
+                    step="0.5"
+                    value={formData.產假 || 0}
+                    onChange={handleChange}
                     required
                   />
                 </div>
@@ -324,9 +408,9 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                     name="婚假"
                     min={0}
                     max={30}
-                    defaultValue={
-                      isEditMode ? Number(editingEmployee?.婚假 || 0) : 3
-                    }
+                    step="0.5"
+                    value={formData.婚假 || 0}
+                    onChange={handleChange}
                     required
                   />
                 </div>
@@ -340,7 +424,8 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
               id="new-employee-notes"
               name="notes"
               placeholder="其他備註事項..."
-              defaultValue={isEditMode ? editingEmployee?.notes : ""}
+              value={formData.notes || ""}
+              onChange={handleChange}
             ></textarea>
           </div>
           <div className="form-actions">

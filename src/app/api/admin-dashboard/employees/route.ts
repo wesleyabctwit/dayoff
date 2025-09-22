@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { addEmployee } from "@/lib/sheets";
+import { addEmployee, updateEmployee } from "@/lib/sheets";
 
 export async function GET(request: Request) {
   try {
@@ -10,10 +10,22 @@ export async function GET(request: Request) {
       | "asc"
       | "desc"
       | null;
+    const statusFilter = url.searchParams.get("status");
+    const departmentFilter = url.searchParams.get("department");
 
-    const employees = await readEmployees();
+    let employees = await readEmployees();
 
-    // 排序
+    // Filtering
+    if (statusFilter) {
+      employees = employees.filter((emp) => emp.status === statusFilter);
+    }
+    if (departmentFilter) {
+      employees = employees.filter(
+        (emp) => emp.department === departmentFilter
+      );
+    }
+
+    // Sorting
     if (sortField && sortDirection) {
       employees.sort((a, b) => {
         let aValue: string | number = a[sortField as keyof typeof a] as
@@ -63,6 +75,9 @@ export async function POST(request: Request) {
       password,
       hireDate,
       department,
+      status,
+      terminationDate,
+      role,
       特休,
       補休,
       事假,
@@ -91,6 +106,9 @@ export async function POST(request: Request) {
       password,
       hireDate,
       department: department || "",
+      status: status || "在職",
+      terminationDate: terminationDate || "",
+      role: role || "員工",
       特休: 特休 || "0",
       補休: 補休 || "0",
       事假: 事假 || "0",
@@ -112,6 +130,100 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error: "新增員工失敗",
+      },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PUT(request: Request) {
+  try {
+    const body = await request.json();
+    const {
+      email,
+      name,
+      password,
+      hireDate,
+      department,
+      status,
+      terminationDate,
+      role,
+      特休,
+      補休,
+      事假,
+      病假,
+      喪假,
+      育嬰假,
+      產假,
+      婚假,
+      剩餘特休,
+      剩餘補休,
+      剩餘事假,
+      剩餘病假,
+      剩餘喪假,
+      剩餘育嬰假,
+      剩餘產假,
+      剩餘婚假,
+      notes,
+    } = body;
+
+    // 驗證必填欄位
+    if (!email) {
+      return NextResponse.json(
+        {
+          error: "員工 email 為必填欄位",
+        },
+        { status: 400 }
+      );
+    }
+
+    // 更新員工資料
+    const updatedEmployee = await updateEmployee(email, {
+      name,
+      password,
+      hireDate,
+      department: department || "",
+      status: status,
+      terminationDate: terminationDate,
+      role: role,
+      特休: 特休 || "0",
+      補休: 補休 || "0",
+      事假: 事假 || "0",
+      病假: 病假 || "0",
+      喪假: 喪假 || "0",
+      育嬰假: 育嬰假 || "0",
+      產假: 產假 || "0",
+      婚假: 婚假 || "0",
+      剩餘特休: 剩餘特休 || "0",
+      剩餘補休: 剩餘補休 || "0",
+      剩餘事假: 剩餘事假 || "0",
+      剩餘病假: 剩餘病假 || "0",
+      剩餘喪假: 剩餘喪假 || "0",
+      剩餘育嬰假: 剩餘育嬰假 || "0",
+      剩餘產假: 剩餘產假 || "0",
+      剩餘婚假: 剩餘婚假 || "0",
+      notes: notes || "",
+    });
+
+    if (!updatedEmployee) {
+      return NextResponse.json(
+        {
+          error: "找不到指定的員工",
+        },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: "員工更新成功",
+      employee: updatedEmployee,
+    });
+  } catch (error) {
+    console.error("更新員工錯誤:", error);
+    return NextResponse.json(
+      {
+        error: "更新員工失敗",
       },
       { status: 500 }
     );

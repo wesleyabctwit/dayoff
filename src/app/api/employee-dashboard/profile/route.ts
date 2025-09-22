@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { updateEmployee } from "@/lib/sheets";
+import { hashPassword } from "@/lib/auth";
 
 export async function PUT(request: Request) {
   try {
@@ -13,13 +14,20 @@ export async function PUT(request: Request) {
       );
     }
 
-    const updatedEmployee = await updateEmployee(email, {
+    // 準備更新資料
+    const updateData: Record<string, string> = {
       name,
-      password,
       hireDate,
       department,
       notes,
-    });
+    };
+
+    // 只有提供密碼且不為空時才加密並更新
+    if (password && password.trim() !== "") {
+      updateData.password = await hashPassword(password);
+    }
+
+    const updatedEmployee = await updateEmployee(email, updateData);
 
     if (updatedEmployee) {
       return NextResponse.json({

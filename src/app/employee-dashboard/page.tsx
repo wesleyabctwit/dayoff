@@ -49,6 +49,9 @@ export default function EmployeeDashboard() {
   // 日期驗證狀態
   const [dateError, setDateError] = useState("");
 
+  // 請假天數驗證狀態
+  const [daysError, setDaysError] = useState("");
+
   // 個人資料編輯狀態
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [profileForm, setProfileForm] = useState({
@@ -83,6 +86,36 @@ export default function EmployeeDashboard() {
     }
 
     setDateError("");
+    return true;
+  };
+
+  // 驗證請假天數是否有效
+  const validateDays = (type: string, days: string) => {
+    if (!type || !days) {
+      setDaysError("");
+      return true;
+    }
+
+    const requestedDays = parseFloat(days);
+    if (isNaN(requestedDays) || requestedDays <= 0) {
+      setDaysError("請假天數必須為正數");
+      return false;
+    }
+
+    if (!overview?.leaveBalances) {
+      setDaysError("");
+      return true;
+    }
+
+    const leaveType = type as keyof typeof overview.leaveBalances;
+    const remainingDays = overview.leaveBalances[leaveType]?.remaining || 0;
+
+    if (requestedDays > remainingDays) {
+      setDaysError(`${type}剩餘天數不足！目前剩餘：${remainingDays}天`);
+      return false;
+    }
+
+    setDaysError("");
     return true;
   };
 
@@ -299,6 +332,12 @@ export default function EmployeeDashboard() {
       return;
     }
 
+    // 驗證請假天數
+    if (!validateDays(form.type, form.days)) {
+      setLoading(false);
+      return;
+    }
+
     try {
       const res = await fetch(
         `/api/employee-dashboard/submit-leave?email=${encodeURIComponent(
@@ -310,12 +349,25 @@ export default function EmployeeDashboard() {
           body: JSON.stringify(form),
         }
       );
-      const data: { success: boolean } = await res.json();
+      const data: { success: boolean; message?: string } = await res.json();
       if (data.success) {
         setSubmitMsg("申請成功！");
         setForm({ date: "", period: "", type: "", days: "", reason: "" });
+        setDaysError(""); // 清除驗證錯誤
+        // 重新載入總覽資料以更新剩餘天數
+        const userEmail = localStorage.getItem("userEmail");
+        if (userEmail) {
+          fetch(
+            `/api/employee-dashboard/overview?email=${encodeURIComponent(
+              userEmail
+            )}`
+          )
+            .then((res) => res.json())
+            .then((data: OverviewResponse) => setOverview(data))
+            .catch(() => console.error("重新載入總覽資料失敗"));
+        }
       } else {
-        setSubmitMsg("申請失敗");
+        setSubmitMsg(data.message || "申請失敗");
       }
     } catch {
       setSubmitMsg("伺服器錯誤");
@@ -639,19 +691,24 @@ export default function EmployeeDashboard() {
                         name="leave-type"
                         required
                         value={form.type}
-                        onChange={(e) =>
-                          setForm((f) => ({ ...f, type: e.target.value }))
-                        }
+                        onChange={(e) => {
+                          const newType = e.target.value;
+                          setForm((f) => ({ ...f, type: newType }));
+                          // 當假別改變時，重新驗證天數
+                          if (form.days) {
+                            validateDays(newType, form.days);
+                          }
+                        }}
                       >
                         <option value="">請選擇假別</option>
-                        <option value="特休">特休</option>
-                        <option value="補休">補休</option>
-                        <option value="事假">事假</option>
-                        <option value="病假">病假</option>
-                        <option value="喪假">喪假</option>
-                        <option value="育嬰假">育嬰假</option>
-                        <option value="產假">產假</option>
-                        <option value="婚假">婚假</option>
+                        {overview?.leaveBalances &&
+                          Object.entries(overview.leaveBalances).map(
+                            ([leaveType, balance]) => (
+                              <option key={leaveType} value={leaveType}>
+                                {leaveType} (剩餘：{balance.remaining}天)
+                              </option>
+                            )
+                          )}
                       </select>
                     </div>
                     <div className="form-group">
@@ -661,14 +718,58 @@ export default function EmployeeDashboard() {
                         id="leave-days"
                         name="leave-days"
                         min="0.5"
-                        max="30"
+                        max={
+                          form.type && overview?.leaveBalances
+                            ? Math.min(
+                                30,
+                                overview.leaveBalances[
+                                  form.type as keyof typeof overview.leaveBalances
+                                ]?.remaining || 30
+                              )
+                            : 30
+                        }
                         step="0.5"
                         required
                         value={form.days}
-                        onChange={(e) =>
-                          setForm((f) => ({ ...f, days: e.target.value }))
-                        }
+                        onChange={(e) => {
+                          const newDays = e.target.value;
+                          setForm((f) => ({ ...f, days: newDays }));
+                          // 當天數改變時，立即驗證
+                          if (form.type && newDays) {
+                            validateDays(form.type, newDays);
+                          }
+                        }}
+                        style={{
+                          borderColor: daysError ? "#dc3545" : "#e1e5e9",
+                        }}
                       />
+                      {form.type && overview?.leaveBalances && (
+                        <small
+                          style={{
+                            color: "#6c757d",
+                            fontSize: "0.8rem",
+                            marginTop: "0.25rem",
+                            display: "block",
+                          }}
+                        >
+                          最多可申請：
+                          {overview.leaveBalances[
+                            form.type as keyof typeof overview.leaveBalances
+                          ]?.remaining || 0}
+                          天
+                        </small>
+                      )}
+                      {daysError && (
+                        <div
+                          style={{
+                            color: "#dc3545",
+                            fontSize: "0.8rem",
+                            marginTop: "0.25rem",
+                          }}
+                        >
+                          {daysError}
+                        </div>
+                      )}
                     </div>
                   </div>
                   <div className="form-group">

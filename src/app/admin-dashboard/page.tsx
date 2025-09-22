@@ -85,27 +85,40 @@ export default function AdminDashboard() {
     window.location.href = "/";
   };
 
+  // 載入總覽資料的函數
+  const loadOverviewData = async (page = 1, limit = 5) => {
+    setError("");
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({
+        page: page.toString(),
+        limit: limit.toString(),
+      });
+
+      const res = await fetch(
+        `/api/admin-dashboard/overview?${params.toString()}`
+      );
+      if (!res.ok) throw new Error("載入失敗");
+
+      const data: unknown = await res.json();
+      const ok = typeof data === "object" && data !== null && "stats" in data;
+      if (!ok) throw new Error("資料格式錯誤");
+
+      setOverview(data as OverviewResponse);
+    } catch {
+      setOverview(null);
+      setError("載入失敗");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // 依分頁載入資料
   useEffect(() => {
     setError("");
     setLoading(true);
     if (tab === "overview") {
-      fetch("/api/admin-dashboard/overview")
-        .then((res) => {
-          if (!res.ok) throw new Error("載入失敗");
-          return res.json();
-        })
-        .then((data: unknown) => {
-          const ok =
-            typeof data === "object" && data !== null && "stats" in data;
-          if (!ok) throw new Error("資料格式錯誤");
-          setOverview(data as OverviewResponse);
-        })
-        .catch(() => {
-          setOverview(null);
-          setError("載入失敗");
-        })
-        .finally(() => setLoading(false));
+      loadOverviewData();
     } else if (tab === "employees") {
       const params = new URLSearchParams();
       if (sortField) {
@@ -686,7 +699,12 @@ export default function AdminDashboard() {
           )}
           {/* 總覽頁面 */}
           {tab === "overview" && (
-            <OverviewTab overview={overview} loading={loading} error={error} />
+            <OverviewTab
+              overview={overview}
+              loading={loading}
+              error={error}
+              onRefresh={loadOverviewData}
+            />
           )}
           {/* 員工管理頁面 */}
           {tab === "employees" && (

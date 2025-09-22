@@ -31,6 +31,29 @@ export async function POST(request: Request) {
       );
     }
 
+    // 驗證申請天數
+    const requestedDays = parseFloat(days);
+    if (isNaN(requestedDays) || requestedDays <= 0) {
+      return NextResponse.json(
+        { success: false, message: "請假天數必須為正數" },
+        { status: 400 }
+      );
+    }
+
+    // 檢查剩餘假天數是否足夠
+    const remainingField = `剩餘${type}` as keyof typeof employee;
+    const remainingDays = Number(employee[remainingField] || "0");
+
+    if (remainingDays < requestedDays) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `${type}剩餘天數不足！目前剩餘：${remainingDays}天，申請天數：${requestedDays}天`,
+        },
+        { status: 400 }
+      );
+    }
+
     const newRequest = await addLeaveRequest({
       employee_email: email,
       date,

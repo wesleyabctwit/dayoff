@@ -434,7 +434,12 @@ export async function updateEmployeeRemainingDays(
   if (row) {
     const remainingField = `剩餘${leaveType}`;
     const currentRemaining = Number(safeGet(row, remainingField) || "0");
-    const newRemaining = Math.max(0, currentRemaining - usedDays);
+
+    // 確保扣除的天數為正數
+    const validUsedDays = Math.max(0, usedDays);
+
+    // 計算新的剩餘天數，不允許負數
+    const newRemaining = Math.max(0, currentRemaining - validUsedDays);
 
     row.set(remainingField as keyof EmployeeRow, String(newRemaining));
     await row.save();
@@ -481,10 +486,23 @@ export async function restoreEmployeeRemainingDays(
 
   if (row) {
     const remainingField = `剩餘${leaveType}`;
-    const currentRemaining = Number(safeGet(row, remainingField) || "0");
-    const newRemaining = currentRemaining + Math.max(0, restoredDays);
+    const totalField = leaveType; // 總假天數欄位
 
-    row.set(remainingField as keyof EmployeeRow, String(newRemaining));
+    const currentRemaining = Number(safeGet(row, remainingField) || "0");
+    const totalDays = Number(
+      safeGet(row, totalField as keyof EmployeeRow) || "0"
+    );
+
+    // 確保恢復的天數為正數
+    const validRestoredDays = Math.max(0, restoredDays);
+
+    // 計算新的剩餘天數
+    const newRemaining = currentRemaining + validRestoredDays;
+
+    // 防止剩餘天數超過總假天數
+    const finalRemaining = Math.min(newRemaining, totalDays);
+
+    row.set(remainingField as keyof EmployeeRow, String(finalRemaining));
     await row.save();
 
     return {

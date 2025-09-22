@@ -25,6 +25,7 @@ export type OverviewActivity = {
 export type OverviewResponse = {
   stats: OverviewStats;
   activities: OverviewActivity[];
+  pagination: PaginationInfo;
 };
 
 export type EmployeeItem = {

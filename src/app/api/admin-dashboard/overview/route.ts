@@ -6,8 +6,12 @@ import {
   EmployeeRow,
 } from "@/lib/sheets";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const { searchParams } = new URL(request.url);
+    const page = parseInt(searchParams.get("page") || "1");
+    const limit = parseInt(searchParams.get("limit") || "5");
+
     const [employees, requests] = await Promise.all([
       readEmployees(),
       readLeaveRequests(),
@@ -59,28 +63,56 @@ export async function GET() {
     const denom = Math.max(1, totalEmployees * 14);
     const annualLeaveUsage = `${Math.round((approvedDays / denom) * 100)}%`;
 
-    // 活動流：取最近 3 筆依 created_at 或 date 排序
-    const sorted = [...requests]
-      .sort((a, b) => {
-        const ad = new Date(a.created_at || a.date).getTime();
-        const bd = new Date(b.created_at || b.date).getTime();
-        return bd - ad;
-      })
-      .slice(0, 3);
+    // 活動流：依 created_at 或 date 排序並實現分頁
+    const sorted = [...requests].sort((a, b) => {
+      const ad = new Date(a.created_at || a.date).getTime();
+      const bd = new Date(b.created_at || b.date).getTime();
+      return bd - ad;
+    });
+
+    // 計算分頁資訊
+    const totalActivities = sorted.length;
+    const totalPages = Math.ceil(totalActivities / limit);
+    const startIndex = (page - 1) * limit;
+    const endIndex = startIndex + limit;
+    const paginatedRequests = sorted.slice(startIndex, endIndex);
 
     const emailToName = new Map(
       employees.map((e: EmployeeRow) => [e.email, e.name] as const)
     );
 
-    const activities = sorted.map((r: LeaveRequestRow) => ({
-      time: new Date(r.created_at || r.date)
-        .toISOString()
-        .replace("T", " ")
-        .slice(0, 16),
+    // 格式化時間為台灣時區
+    const formatTime = (dateString: string) => {
+      try {
+        return new Date(dateString).toLocaleString("zh-TW", {
+          timeZone: "Asia/Taipei",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      } catch {
+        return "Invalid Date";
+      }
+    };
+
+    const activities = paginatedRequests.map((r: LeaveRequestRow) => ({
+      time: formatTime(r.created_at || r.date),
       employee: emailToName.get(r.employee_email) || r.employee_email,
       action: r.status === "approved" ? "請假申請已核准" : "提交請假申請",
       status: r.status,
     }));
+
+    // 分頁資訊
+    const pagination = {
+      currentPage: page,
+      totalPages,
+      totalItems: totalActivities,
+      itemsPerPage: limit,
+      hasNextPage: page < totalPages,
+      hasPrevPage: page > 1,
+    };
 
     return NextResponse.json({
       stats: {
@@ -91,6 +123,7 @@ export async function GET() {
         monthlyLeaveStats,
       },
       activities,
+      pagination,
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Server Error";

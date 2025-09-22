@@ -160,19 +160,56 @@ export async function POST(request: Request) {
       );
     }
 
-    // 先取得舊狀態
+    // 先取得舊狀態和員工資料
     const existing = await getLeaveRequestById(String(id));
     if (!existing) {
       return NextResponse.json({ message: "找不到該筆申請" }, { status: 404 });
     }
 
+    // 取得員工當前剩餘假天數
+    const employees = await readEmployees();
+    const employee = employees.find(
+      (e: EmployeeRow) => e.email === existing.employee_email
+    );
+
+    if (!employee) {
+      return NextResponse.json(
+        { message: "找不到該員工資料" },
+        { status: 404 }
+      );
+    }
+
+    const usedDays = parseFloat(existing.days || "0");
+    const remainingField = `剩餘${existing.type}` as keyof EmployeeRow;
+    const currentRemainingDays = Number(employee[remainingField] || "0");
+
+    // 驗證狀態變更的合理性
+    if (existing.status === status) {
+      return NextResponse.json({
+        success: true,
+        message: "狀態無變更",
+        request: existing,
+      });
+    }
+
+    // 從非已核准 -> 已核准：檢查是否有足夠假天數
+    if (existing.status !== "approved" && status === "approved") {
+      if (currentRemainingDays < usedDays) {
+        return NextResponse.json(
+          {
+            success: false,
+            message: `員工${existing.type}剩餘天數不足！目前剩餘：${currentRemainingDays}天，申請天數：${usedDays}天`,
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     const updatedRequest = await updateLeaveRequestStatus(String(id), status);
 
     if (updatedRequest) {
-      const usedDays = parseFloat(updatedRequest.days || "0");
-
-      // 從非已核准 -> 已核准：扣除天數
-      if (status === "approved") {
+      // 從非已核准 -> 已核准：扣除天數（已驗證足夠）
+      if (existing.status !== "approved" && status === "approved") {
         await updateEmployeeRemainingDays(
           updatedRequest.employee_email,
           updatedRequest.type,
@@ -182,11 +219,21 @@ export async function POST(request: Request) {
 
       // 從已核准 -> 非已核准：加回天數
       if (existing.status === "approved" && status !== "approved") {
-        await restoreEmployeeRemainingDays(
-          updatedRequest.employee_email,
-          updatedRequest.type,
-          usedDays
-        );
+        // 重新計算原始剩餘天數（核准前的剩餘天數）
+        // 目前剩餘天數 + 請假天數 = 核准前的剩餘天數
+        const originalRemainingDays = currentRemainingDays + usedDays;
+
+        // 當時實際扣除的天數 = min(請假天數, 核准前的剩餘天數)
+        const actualDeductedDays = Math.min(usedDays, originalRemainingDays);
+
+        // 只加回實際扣除的天數
+        if (actualDeductedDays > 0) {
+          await restoreEmployeeRemainingDays(
+            updatedRequest.employee_email,
+            updatedRequest.type,
+            actualDeductedDays
+          );
+        }
       }
 
       // const employee = await findEmployeeByEmail(updatedRequest.employee_email);

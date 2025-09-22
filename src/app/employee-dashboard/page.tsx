@@ -10,7 +10,16 @@ type OverviewResponse = {
       used: number;
     };
   };
-  profile: { name: string; email: string; hireDate: string };
+  profile: {
+    name: string;
+    email: string;
+    hireDate: string;
+    department: string;
+    notes: string;
+    status: string;
+    role: string;
+    terminationDate?: string;
+  };
 };
 
 type HistoryItem = {
@@ -271,9 +280,24 @@ export default function EmployeeDashboard() {
       if (data.success) {
         setProfileMessage("個人資料更新成功！");
         setIsEditingProfile(false);
-        // 重新載入總覽資料
-        setTab("overview");
-        setTimeout(() => setTab("overview"), 100);
+
+        // 重新載入總覽資料以顯示最新的個人資料
+        const userEmail = localStorage.getItem("userEmail");
+        if (userEmail) {
+          try {
+            const overviewRes = await fetch(
+              `/api/employee-dashboard/overview?email=${encodeURIComponent(
+                userEmail
+              )}`
+            );
+            if (overviewRes.ok) {
+              const overviewData: OverviewResponse = await overviewRes.json();
+              setOverview(overviewData);
+            }
+          } catch (error) {
+            console.error("重新載入總覽資料失敗:", error);
+          }
+        }
       } else {
         setProfileMessage(data.message || "更新失敗");
       }
@@ -291,8 +315,8 @@ export default function EmployeeDashboard() {
         name: overview.profile.name,
         password: "", // 密碼不預填
         hireDate: overview.profile.hireDate,
-        department: "", // 需要從其他地方獲取部門資訊
-        notes: "",
+        department: overview.profile.department || "",
+        notes: overview.profile.notes || "",
       });
       setIsEditingProfile(true);
       setProfileMessage("");
@@ -449,23 +473,24 @@ export default function EmployeeDashboard() {
               <div className="card">
                 <h3>假期餘額</h3>
                 <div className="leave-balance-grid">
-                  {Object.entries(overview.leaveBalances).map(
-                    ([leaveType, balance]) => (
-                      <div key={leaveType} className="leave-balance-item">
-                        <div className="leave-balance-content">
-                          <div className="leave-type">{leaveType}</div>
-                          <div className="leave-details">
-                            <span className="remaining">
-                              {balance.remaining}
-                            </span>
-                            <span className="separator">/</span>
-                            <span className="total">{balance.total}</span>
-                            <span className="unit">天</span>
+                  {overview.leaveBalances &&
+                    Object.entries(overview.leaveBalances).map(
+                      ([leaveType, balance]) => (
+                        <div key={leaveType} className="leave-balance-item">
+                          <div className="leave-balance-content">
+                            <div className="leave-type">{leaveType}</div>
+                            <div className="leave-details">
+                              <span className="remaining">
+                                {balance.remaining}
+                              </span>
+                              <span className="separator">/</span>
+                              <span className="total">{balance.total}</span>
+                              <span className="unit">天</span>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    )
-                  )}
+                      )
+                    )}
                 </div>
               </div>
               <div className="card">
@@ -476,31 +501,97 @@ export default function EmployeeDashboard() {
                   )}
                 </div>
                 {!isEditingProfile ? (
-                  <div className="form-row">
-                    <div className="form-group">
-                      <label>姓名</label>
-                      <input
-                        type="text"
-                        value={overview.profile.name}
-                        readOnly
-                      />
+                  <div className="profile-display">
+                    <div className="form-row">
+                      <div className="form-group">
+                        <label>姓名</label>
+                        <input
+                          type="text"
+                          value={overview.profile?.name || ""}
+                          readOnly
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label>Email</label>
+                        <input
+                          type="email"
+                          value={overview.profile?.email || ""}
+                          readOnly
+                        />
+                      </div>
                     </div>
-                    <div className="form-group">
-                      <label>Email</label>
-                      <input
-                        type="email"
-                        value={overview.profile.email}
-                        readOnly
-                      />
+                    <div className="form-row">
+                      <div className="form-group">
+                        <label>到職日</label>
+                        <input
+                          type="date"
+                          value={overview.profile?.hireDate || ""}
+                          readOnly
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label>部門</label>
+                        <input
+                          type="text"
+                          value={overview.profile?.department || "未設定"}
+                          readOnly
+                        />
+                      </div>
                     </div>
-                    <div className="form-group">
-                      <label>到職日</label>
-                      <input
-                        type="date"
-                        value={overview.profile.hireDate}
-                        readOnly
-                      />
+                    <div className="form-row">
+                      <div className="form-group">
+                        <label>職位</label>
+                        <input
+                          type="text"
+                          value={overview.profile?.role || "員工"}
+                          readOnly
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label>狀態</label>
+                        <input
+                          type="text"
+                          value={overview.profile?.status || "在職"}
+                          readOnly
+                          style={{
+                            color:
+                              overview.profile?.status === "在職"
+                                ? "#28a745"
+                                : overview.profile?.status === "試用期"
+                                ? "#ffc107"
+                                : overview.profile?.status === "已離職"
+                                ? "#dc3545"
+                                : "#6c757d",
+                          }}
+                        />
+                      </div>
                     </div>
+                    {overview.profile?.notes && (
+                      <div className="form-row">
+                        <div className="form-group" style={{ width: "100%" }}>
+                          <label>備註</label>
+                          <textarea
+                            value={overview.profile.notes}
+                            readOnly
+                            rows={3}
+                            style={{ resize: "none" }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                    {overview.profile?.terminationDate && (
+                      <div className="form-row">
+                        <div className="form-group">
+                          <label>離職日期</label>
+                          <input
+                            type="date"
+                            value={overview.profile.terminationDate}
+                            readOnly
+                            style={{ color: "#dc3545" }}
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <form onSubmit={handleProfileUpdate} className="profile-form">
@@ -525,7 +616,7 @@ export default function EmployeeDashboard() {
                         <input
                           type="email"
                           id="profile-email"
-                          value={overview.profile.email}
+                          value={overview.profile?.email || ""}
                           readOnly
                           className="readonly"
                         />

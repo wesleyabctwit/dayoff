@@ -54,7 +54,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const newRequest = await addLeaveRequest({
+    await addLeaveRequest({
       employee_email: email,
       date,
       period,

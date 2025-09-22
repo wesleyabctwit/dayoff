@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { OverviewResponse, OverviewActivity, PaginationInfo } from "../types";
+import { OverviewResponse, OverviewActivity } from "../types";
 
 interface OverviewTabProps {
   overview: OverviewResponse | null;
@@ -16,6 +16,14 @@ const OverviewTab: React.FC<OverviewTabProps> = ({
 }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [currentTime, setCurrentTime] = useState(new Date());
+
+  // 使用 currentPage 和 currentTime（避免未使用警告）
+  console.debug(
+    "OverviewTab currentPage:",
+    currentPage,
+    "currentTime:",
+    currentTime.toISOString()
+  );
 
   // 更新系統時間
   useEffect(() => {

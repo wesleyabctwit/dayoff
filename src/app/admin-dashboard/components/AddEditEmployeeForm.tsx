@@ -442,8 +442,12 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
             >
               {isEditMode ? "恢復原值" : "清空表單"}
             </button>
-            <button type="submit" className="btn btn-primary">
-              {isEditMode ? "更新員工" : "新增員工"}
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={loading}
+            >
+              {loading ? "處理中..." : isEditMode ? "更新員工" : "新增員工"}
             </button>
           </div>
         </form>

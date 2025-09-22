@@ -6,41 +6,20 @@ import EmployeeManagementTab from "./components/EmployeeManagementTab";
 import RequestApprovalTab from "./components/RequestApprovalTab";
 import OvertimeManagementTab from "./components/OvertimeManagementTab";
 import AddEditEmployeeForm from "./components/AddEditEmployeeForm";
-import {
-  OverviewResponse,
-  EmployeeItem,
-  RequestItem,
-  PaginationInfo,
-  OvertimeActivity,
-} from "./types";
+import { OverviewResponse, EmployeeItem } from "./types";
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState("overview");
   // 狀態
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [employees, setEmployees] = useState<EmployeeItem[]>([]);
-  const [requests, setRequests] = useState<RequestItem[]>([]);
-  const [pagination, setPagination] = useState<PaginationInfo | null>(null);
+  // 移除未使用的 requests 和 pagination 狀態（現在由 RequestApprovalTab 組件自己管理）
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [userName, setUserName] = useState("管理員");
   const [canSwitchRole, setCanSwitchRole] = useState(false);
 
-  // 補休管理相關狀態
-  const [overtimeActivities, setOvertimeActivities] = useState<
-    OvertimeActivity[]
-  >([]);
-  const [showAddOvertimeForm, setShowAddOvertimeForm] = useState(false);
-  const [editingOvertimeId, setEditingOvertimeId] = useState<string | null>(
-    null
-  );
-
-  // 分頁和篩選狀態
-  const [currentPage, setCurrentPage] = useState(1);
-  const [selectedYear, setSelectedYear] = useState("");
-  const [selectedMonth, setSelectedMonth] = useState("");
-  const [selectedStatus, setSelectedStatus] = useState("");
-  const [selectedType, setSelectedType] = useState("");
+  // 移除未使用的分頁和篩選狀態（現在由各自組件管理）
   const [employeeFilters, setEmployeeFilters] = useState({
     status: "",
     department: "",
@@ -145,66 +124,10 @@ export default function AdminDashboard() {
           setError("載入失敗");
         })
         .finally(() => setLoading(false));
-    } else if (tab === "requests") {
-      const params = new URLSearchParams({
-        page: currentPage.toString(),
-        limit: "10",
-      });
-
-      if (selectedYear) params.append("year", selectedYear);
-      if (selectedMonth) params.append("month", selectedMonth);
-      if (selectedStatus) params.append("status", selectedStatus);
-      if (selectedType) params.append("type", selectedType);
-      if (sortField) {
-        params.append("sortField", sortField);
-        params.append("sortDirection", sortDirection);
-      }
-
-      fetch(`/api/admin-dashboard/requests?${params.toString()}`)
-        .then((res) => {
-          if (!res.ok) throw new Error("載入失敗");
-          return res.json();
-        })
-        .then(
-          (data: { requests: RequestItem[]; pagination: PaginationInfo }) => {
-            setRequests(Array.isArray(data?.requests) ? data.requests : []);
-            setPagination(data.pagination || null);
-          }
-        )
-        .catch(() => {
-          setRequests([]);
-          setPagination(null);
-          setError("載入失敗");
-        })
-        .finally(() => setLoading(false));
-    } else if (tab === "overtime") {
-      fetch("/api/admin-dashboard/overtime-activities")
-        .then((res) => {
-          if (!res.ok) throw new Error("載入失敗");
-          return res.json();
-        })
-        .then((data: OvertimeActivity[]) =>
-          setOvertimeActivities(Array.isArray(data) ? data : [])
-        )
-        .catch(() => {
-          setOvertimeActivities([]);
-          setError("載入失敗");
-        })
-        .finally(() => setLoading(false));
     } else {
       setLoading(false);
     }
-  }, [
-    tab,
-    currentPage,
-    selectedYear,
-    selectedMonth,
-    selectedStatus,
-    selectedType,
-    sortField,
-    sortDirection,
-    employeeFilters,
-  ]);
+  }, [tab, sortField, sortDirection, employeeFilters]);
 
   // 處理新增員工表單提交
   const addEmployee = async (e: React.FormEvent) => {
@@ -275,103 +198,7 @@ export default function AdminDashboard() {
     }
   };
 
-  // 重新載入目前的請假清單（依目前的篩選、排序、分頁）
-  const refreshRequests = async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const params = new URLSearchParams({
-        page: currentPage.toString(),
-        limit: "10",
-      });
-      if (selectedYear) params.append("year", selectedYear);
-      if (selectedMonth) params.append("month", selectedMonth);
-      if (selectedStatus) params.append("status", selectedStatus);
-      if (selectedType) params.append("type", selectedType);
-      if (sortField) {
-        params.append("sortField", sortField);
-        params.append("sortDirection", sortDirection);
-      }
-
-      const res = await fetch(
-        `/api/admin-dashboard/requests?${params.toString()}`
-      );
-      if (!res.ok) throw new Error("載入失敗");
-      const data: { requests: RequestItem[]; pagination: PaginationInfo } =
-        await res.json();
-      setRequests(Array.isArray(data?.requests) ? data.requests : []);
-      setPagination(data.pagination || null);
-    } catch {
-      setRequests([]);
-      setPagination(null);
-      setError("載入失敗");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // 處理請假狀態變更
-  const handleStatusChange = async (id: number, newStatus: string) => {
-    const originalRequests = [...requests];
-    const updatedRequests = requests.map((req) =>
-      req.id === id ? { ...req, status: newStatus } : req
-    );
-    setRequests(updatedRequests);
-
-    try {
-      const res = await fetch("/api/admin-dashboard/requests", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, status: newStatus }),
-      });
-
-      if (!res.ok) {
-        throw new Error("更新失敗");
-      }
-
-      const result = await res.json();
-      if (!result.success) {
-        throw new Error(result.message || "更新失敗");
-      }
-
-      // 後端更新成功後，重新載入整個清單以取得正確的剩餘天數
-      await refreshRequests();
-    } catch (error) {
-      setRequests(originalRequests);
-      const message =
-        error instanceof Error ? error.message : "更新時發生伺服器錯誤";
-      setError(message);
-      alert(`錯誤：${message}`);
-    }
-  };
-
-  // 處理篩選條件變更
-  const handleFilterChange = (type: string, value: string) => {
-    setCurrentPage(1); // 重置到第一頁
-    if (type === "year") {
-      setSelectedYear(value);
-    } else if (type === "month") {
-      setSelectedMonth(value);
-    } else if (type === "status") {
-      setSelectedStatus(value);
-    } else if (type === "type") {
-      setSelectedType(value);
-    }
-  };
-
-  // 處理分頁變更
-  const handlePageChange = (page: number) => {
-    setCurrentPage(page);
-  };
-
-  // 清除篩選條件
-  const clearFilters = () => {
-    setSelectedYear("");
-    setSelectedMonth("");
-    setSelectedStatus("");
-    setSelectedType("");
-    setCurrentPage(1);
-  };
+  // 移除未使用的請假相關函數（現在由 RequestApprovalTab 組件處理）
 
   // 處理排序
   const handleSort = (field: string) => {
@@ -381,7 +208,7 @@ export default function AdminDashboard() {
       setSortField(field);
       setSortDirection("asc");
     }
-    setCurrentPage(1); // 重置到第一頁
+    // 重置到第一頁（員工管理不需要分頁）
   };
 
   // 取得排序圖示
@@ -430,199 +257,7 @@ export default function AdminDashboard() {
     }
   };
 
-  // 格式化日期時間
-  const formatDateTime = (isoString?: string) => {
-    if (!isoString) return "N/A";
-    try {
-      return new Date(isoString).toLocaleString("zh-TW", {
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    } catch {
-      return "Invalid Date";
-    }
-  };
-
-  // 重新載入補休活動清單
-  const refreshOvertimeActivities = async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const yearSel = document.getElementById(
-        "overtime-year"
-      ) as HTMLSelectElement | null;
-      const monthSel = document.getElementById(
-        "overtime-month"
-      ) as HTMLSelectElement | null;
-      const year = yearSel?.value || "";
-      const month = monthSel?.value || "";
-
-      const params = new URLSearchParams();
-      if (year) params.append("year", year);
-      if (month) params.append("month", month);
-
-      const res = await fetch(
-        `/api/admin-dashboard/overtime-activities${
-          params.toString() ? `?${params.toString()}` : ""
-        }`
-      );
-      if (!res.ok) throw new Error("載入失敗");
-      const data: OvertimeActivity[] = await res.json();
-      setOvertimeActivities(Array.isArray(data) ? data : []);
-    } catch {
-      setOvertimeActivities([]);
-      setError("載入失敗");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // 依指定過濾條件重新載入
-  const refreshOvertimeActivitiesWithFilter = async (
-    year: string,
-    month: string
-  ) => {
-    setLoading(true);
-    setError("");
-    try {
-      const params = new URLSearchParams();
-      if (year) params.append("year", year);
-      if (month) params.append("month", month);
-      const res = await fetch(
-        `/api/admin-dashboard/overtime-activities${
-          params.toString() ? `?${params.toString()}` : ""
-        }`
-      );
-      if (!res.ok) throw new Error("載入失敗");
-      const data: OvertimeActivity[] = await res.json();
-      setOvertimeActivities(Array.isArray(data) ? data : []);
-    } catch {
-      setOvertimeActivities([]);
-      setError("載入失敗");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // 處理新增活動加班
-  const handleAddOvertimeActivity = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setError("");
-
-    const form = e.target as HTMLFormElement;
-    const formData = new FormData(form);
-    const selectedEmployees = Array.from(
-      form.querySelectorAll('input[name="participants"]:checked')
-    ).map((input) => (input as HTMLInputElement).value);
-
-    if (selectedEmployees.length === 0) {
-      setError("請至少選擇一位參與員工");
-      setLoading(false);
-      return;
-    }
-
-    const data = {
-      name: formData.get("name") as string,
-      date: formData.get("date") as string,
-      hours: formData.get("hours") as string,
-      participants: selectedEmployees,
-      description: formData.get("description") as string,
-    };
-
-    try {
-      const url = "/api/admin-dashboard/overtime-activities";
-      const method = editingOvertimeId ? "PUT" : "POST";
-      const body = editingOvertimeId
-        ? { ...data, id: editingOvertimeId }
-        : data;
-
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-
-      const result = await res.json();
-      if (result.success) {
-        alert(editingOvertimeId ? "活動更新成功！" : "活動新增成功！");
-        form.reset();
-        setShowAddOvertimeForm(false);
-        setEditingOvertimeId(null);
-        await refreshOvertimeActivities();
-      } else {
-        setError(result.message || "操作失敗");
-      }
-    } catch {
-      setError("伺服器錯誤");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // 處理編輯活動
-  const handleEditOvertimeActivity = (activity: OvertimeActivity) => {
-    setEditingOvertimeId(activity.id);
-    setShowAddOvertimeForm(true);
-
-    // 填入表單資料
-    setTimeout(() => {
-      const form = document.querySelector("#overtime-form") as HTMLFormElement;
-      if (form) {
-        (form.querySelector('[name="name"]') as HTMLInputElement).value =
-          activity.name;
-        (form.querySelector('[name="date"]') as HTMLInputElement).value =
-          activity.date;
-        (form.querySelector('[name="hours"]') as HTMLInputElement).value =
-          activity.hours;
-        (
-          form.querySelector('[name="description"]') as HTMLTextAreaElement
-        ).value = activity.description || "";
-
-        // 勾選參與員工
-        activity.participantEmails.forEach((email) => {
-          const checkbox = form.querySelector(
-            `input[name="participants"][value="${email}"]`
-          ) as HTMLInputElement;
-          if (checkbox) checkbox.checked = true;
-        });
-      }
-    }, 100);
-  };
-
-  // 處理刪除活動
-  const handleDeleteOvertimeActivity = async (id: string) => {
-    if (!confirm("確定要刪除此活動嗎？這將會從參與員工扣回相應的補休天數。")) {
-      return;
-    }
-
-    setLoading(true);
-    setError("");
-
-    try {
-      const res = await fetch(
-        `/api/admin-dashboard/overtime-activities?id=${id}`,
-        {
-          method: "DELETE",
-        }
-      );
-
-      const result = await res.json();
-      if (result.success) {
-        alert("活動刪除成功！");
-        await refreshOvertimeActivities();
-      } else {
-        setError(result.message || "刪除失敗");
-      }
-    } catch {
-      setError("伺服器錯誤");
-    } finally {
-      setLoading(false);
-    }
-  };
+  // 移除未使用的補休管理相關函數（現在由 OvertimeManagementTab 組件處理）
 
   return (
     <div className="container">

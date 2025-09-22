@@ -16,7 +16,7 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const page = parseInt(url.searchParams.get("page") || "1");
     const limit = parseInt(url.searchParams.get("limit") || "10");
-    let year = url.searchParams.get("year");
+    const year = url.searchParams.get("year");
     const month = url.searchParams.get("month");
     const status = url.searchParams.get("status");
     const type = url.searchParams.get("type");
@@ -30,10 +30,7 @@ export async function GET(request: Request) {
     if (!sortField) sortField = "createdAt";
     if (!sortDirection) sortDirection = "desc";
 
-    // 預設年份：當年度（若前端未指定 year/month）
-    if (!year && !month) {
-      year = String(new Date().getFullYear());
-    }
+    // 移除預設年份限制，讓所有年份的申請都可以顯示
 
     const [requests, employees] = await Promise.all([
       readLeaveRequests(),

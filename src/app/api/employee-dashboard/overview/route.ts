@@ -75,6 +75,11 @@ export async function GET(request: Request) {
         name: employee.name,
         email: employee.email,
         hireDate: employee.hireDate,
+        department: employee.department,
+        notes: employee.notes,
+        status: employee.status,
+        role: employee.role,
+        terminationDate: employee.terminationDate,
       },
     });
   } catch (err: unknown) {

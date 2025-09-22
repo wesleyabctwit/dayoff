@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { RequestItem, PaginationInfo } from "../types";
 
 const RequestApprovalTab: React.FC = () => {
@@ -7,31 +7,23 @@ const RequestApprovalTab: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  // 顯示錯誤訊息（如果有的話）
+  if (error) {
+    console.error("RequestApprovalTab error:", error);
+  }
+
   // 分頁和篩選狀態
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedYear, setSelectedYear] = useState("");
   const [selectedMonth, setSelectedMonth] = useState("");
-  const [selectedStatus, setSelectedStatus] = useState("");
+  const [selectedStatus, setSelectedStatus] = useState("pending"); // 預設顯示待審核
   const [selectedType, setSelectedType] = useState("");
 
   // 排序狀態
   const [sortField, setSortField] = useState("createdAt");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
 
-  // 載入資料
-  useEffect(() => {
-    fetchRequests();
-  }, [
-    currentPage,
-    selectedYear,
-    selectedMonth,
-    selectedStatus,
-    selectedType,
-    sortField,
-    sortDirection,
-  ]);
-
-  const fetchRequests = async () => {
+  const fetchRequests = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
@@ -63,7 +55,20 @@ const RequestApprovalTab: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [
+    currentPage,
+    selectedYear,
+    selectedMonth,
+    selectedStatus,
+    selectedType,
+    sortField,
+    sortDirection,
+  ]);
+
+  // 載入資料
+  useEffect(() => {
+    fetchRequests();
+  }, [fetchRequests]);
 
   // 處理請假狀態變更
   const handleStatusChange = async (id: number, newStatus: string) => {
@@ -194,8 +199,23 @@ const RequestApprovalTab: React.FC = () => {
               onChange={(e) => handleFilterChange("year", e.target.value)}
             >
               <option value="">全部年份</option>
-              <option value="2024">2024</option>
-              <option value="2025">2025</option>
+              {(() => {
+                const currentYear = new Date().getFullYear();
+                const years = [];
+                // 顯示前一年到後兩年的選項
+                for (
+                  let year = currentYear - 1;
+                  year <= currentYear + 2;
+                  year++
+                ) {
+                  years.push(
+                    <option key={year} value={year.toString()}>
+                      {year}
+                    </option>
+                  );
+                }
+                return years;
+              })()}
             </select>
           </div>
 

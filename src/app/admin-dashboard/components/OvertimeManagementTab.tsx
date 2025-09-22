@@ -254,6 +254,20 @@ const OvertimeManagementTab: React.FC<OvertimeManagementTabProps> = ({
           </button>
         </div>
 
+        {error && (
+          <div
+            style={{
+              color: "red",
+              marginBottom: "16px",
+              padding: "8px",
+              backgroundColor: "#fee",
+              borderRadius: "4px",
+            }}
+          >
+            {error}
+          </div>
+        )}
+
         {/* 新增/編輯活動表單 */}
         {showAddOvertimeForm && (
           <div
@@ -360,8 +374,23 @@ const OvertimeManagementTab: React.FC<OvertimeManagementTabProps> = ({
               defaultValue=""
             >
               <option value="">全部年份</option>
-              <option value="2024">2024</option>
-              <option value="2025">2025</option>
+              {(() => {
+                const currentYear = new Date().getFullYear();
+                const years = [];
+                // 顯示前一年到後兩年的選項
+                for (
+                  let year = currentYear - 1;
+                  year <= currentYear + 2;
+                  year++
+                ) {
+                  years.push(
+                    <option key={year} value={year.toString()}>
+                      {year}
+                    </option>
+                  );
+                }
+                return years;
+              })()}
             </select>
           </div>
           <div className="filter-group">

@@ -23,7 +23,8 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
 
   useEffect(() => {
     if (isEditMode && editingEmployee) {
-      setFormData(editingEmployee);
+      // 在編輯模式下，不顯示現有密碼（設為空字串）
+      setFormData({ ...editingEmployee, password: "" });
     } else {
       setFormData({
         department: "",
@@ -31,6 +32,7 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
         role: "員工",
         terminationDate: "",
         notes: "",
+        password: "",
       });
     }
   }, [isEditMode, editingEmployee]);
@@ -101,10 +103,14 @@ const AddEditEmployeeForm: React.FC<AddEditEmployeeFormProps> = ({
                 type="password"
                 id="new-employee-password"
                 name="password"
-                required
+                required={!isEditMode}
+                placeholder={isEditMode ? "留空表示不修改密碼" : "請輸入密碼"}
                 value={formData.password || ""}
                 onChange={handleChange}
               />
+              {isEditMode && (
+                <small className="form-help">留空表示不修改密碼</small>
+              )}
             </div>
             <div className="form-group">
               <label htmlFor="new-employee-hire-date">到職日</label>

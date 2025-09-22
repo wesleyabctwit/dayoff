@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { addEmployee, updateEmployee } from "@/lib/sheets";
+import { hashPassword } from "@/lib/auth";
 
 export async function GET(request: Request) {
   try {
@@ -99,11 +100,14 @@ export async function POST(request: Request) {
       );
     }
 
+    // 加密密碼
+    const hashedPassword = await hashPassword(password);
+
     // 新增員工到資料庫
     const newEmployee = await addEmployee({
       name,
       email,
-      password,
+      password: hashedPassword,
       hireDate,
       department: department || "",
       status: status || "在職",
@@ -177,10 +181,9 @@ export async function PUT(request: Request) {
       );
     }
 
-    // 更新員工資料
-    const updatedEmployee = await updateEmployee(email, {
+    // 準備更新資料
+    const updateData: Record<string, string> = {
       name,
-      password,
       hireDate,
       department: department || "",
       status: status,
@@ -203,7 +206,15 @@ export async function PUT(request: Request) {
       剩餘產假: 剩餘產假 || "0",
       剩餘婚假: 剩餘婚假 || "0",
       notes: notes || "",
-    });
+    };
+
+    // 只有提供密碼時才加密並更新
+    if (password && password.trim() !== "") {
+      updateData.password = await hashPassword(password);
+    }
+
+    // 更新員工資料
+    const updatedEmployee = await updateEmployee(email, updateData);
 
     if (!updatedEmployee) {
       return NextResponse.json(

@@ -37,6 +37,7 @@ export default function EmployeeDashboard() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [userName, setUserName] = useState("員工");
+  const [canSwitchRole, setCanSwitchRole] = useState(false);
 
   // 篩選和排序狀態
   const [selectedYear, setSelectedYear] = useState("");
@@ -88,10 +89,19 @@ export default function EmployeeDashboard() {
   // 載入使用者資訊
   useEffect(() => {
     const storedUserName = localStorage.getItem("userName");
+    const storedCanSwitchRole = localStorage.getItem("canSwitchRole");
     if (storedUserName) {
       setUserName(storedUserName);
     }
+    if (storedCanSwitchRole === "true") {
+      setCanSwitchRole(true);
+    }
   }, []);
+
+  // 切換到管理後台
+  const handleSwitchToAdmin = () => {
+    window.location.href = "/admin-dashboard";
+  };
 
   // 登出功能
   const handleLogout = () => {
@@ -99,6 +109,7 @@ export default function EmployeeDashboard() {
     localStorage.removeItem("userRole");
     localStorage.removeItem("userName");
     localStorage.removeItem("userEmail");
+    localStorage.removeItem("canSwitchRole");
 
     // 重導向到首頁
     window.location.href = "/";
@@ -325,9 +336,20 @@ export default function EmployeeDashboard() {
             <span>
               歡迎，<span id="user-name">{userName}</span>
             </span>
-            <button className="logout-btn" onClick={handleLogout}>
-              登出
-            </button>
+            <div className="user-actions">
+              {canSwitchRole && (
+                <button
+                  className="switch-role-btn"
+                  onClick={handleSwitchToAdmin}
+                  title="切換到管理後台"
+                >
+                  管理後台
+                </button>
+              )}
+              <button className="logout-btn" onClick={handleLogout}>
+                登出
+              </button>
+            </div>
           </div>
         </div>
         <div className="nav-tabs">
@@ -1271,6 +1293,28 @@ export default function EmployeeDashboard() {
           justify-content: center;
           font-size: 1.2rem;
           color: #666;
+        }
+        .user-actions {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+        }
+        .switch-role-btn {
+          padding: 0.5rem 1rem;
+          background-color: #f8f9fa;
+          color: #495057;
+          border: 1px solid #dee2e6;
+          border-radius: 6px;
+          font-size: 0.875rem;
+          font-weight: 500;
+          cursor: pointer;
+          transition: all 0.3s ease;
+        }
+        .switch-role-btn:hover {
+          background-color: #e9ecef;
+          border-color: #adb5bd;
+          transform: translateY(-1px);
+          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
         }
       `}</style>
     </div>

@@ -10,6 +10,8 @@
     "init-sheets": "node scripts/init-sheets.mjs"
   },
   "dependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "bcryptjs": "^3.0.2",
     "google-auth-library": "^10.2.1",
     "google-spreadsheet": "^5.0.2",
     "next": "15.4.2",

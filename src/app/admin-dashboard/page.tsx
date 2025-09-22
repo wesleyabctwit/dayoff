@@ -24,6 +24,7 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [userName, setUserName] = useState("管理員");
+  const [canSwitchRole, setCanSwitchRole] = useState(false);
 
   // 補休管理相關狀態
   const [overtimeActivities, setOvertimeActivities] = useState<
@@ -58,10 +59,19 @@ export default function AdminDashboard() {
   // 載入使用者資訊
   useEffect(() => {
     const storedUserName = localStorage.getItem("userName");
+    const storedCanSwitchRole = localStorage.getItem("canSwitchRole");
     if (storedUserName) {
       setUserName(storedUserName);
     }
+    if (storedCanSwitchRole === "true") {
+      setCanSwitchRole(true);
+    }
   }, []);
+
+  // 切換到員工後台
+  const handleSwitchToEmployee = () => {
+    window.location.href = "/employee-dashboard";
+  };
 
   // 登出功能
   const handleLogout = () => {
@@ -69,6 +79,7 @@ export default function AdminDashboard() {
     localStorage.removeItem("userRole");
     localStorage.removeItem("userName");
     localStorage.removeItem("userEmail");
+    localStorage.removeItem("canSwitchRole");
 
     // 重導向到首頁
     window.location.href = "/";
@@ -612,9 +623,20 @@ export default function AdminDashboard() {
             <span>
               歡迎，<span id="user-name">{userName}</span>
             </span>
-            <button className="logout-btn" onClick={handleLogout}>
-              登出
-            </button>
+            <div className="user-actions">
+              {canSwitchRole && (
+                <button
+                  className="switch-role-btn"
+                  onClick={handleSwitchToEmployee}
+                  title="切換到員工後台"
+                >
+                  員工後台
+                </button>
+              )}
+              <button className="logout-btn" onClick={handleLogout}>
+                登出
+              </button>
+            </div>
           </div>
         </div>
         <div className="nav-tabs">
@@ -1050,6 +1072,28 @@ export default function AdminDashboard() {
           background-color: #f8f9fa;
           border-radius: 8px;
           border: 1px solid #e9ecef;
+        }
+        .user-actions {
+          display: flex;
+          align-items: center;
+          gap: 0.75rem;
+        }
+        .switch-role-btn {
+          padding: 0.5rem 1rem;
+          background-color: #f8f9fa;
+          color: #495057;
+          border: 1px solid #dee2e6;
+          border-radius: 6px;
+          font-size: 0.875rem;
+          font-weight: 500;
+          cursor: pointer;
+          transition: all 0.3s ease;
+        }
+        .switch-role-btn:hover {
+          background-color: #e9ecef;
+          border-color: #adb5bd;
+          transform: translateY(-1px);
+          box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
         }
       `}</style>
     </div>

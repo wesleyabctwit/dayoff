@@ -1,6 +1,39 @@
 import { NextResponse } from "next/server";
-import { addEmployee, updateEmployee } from "@/lib/sheets";
+import { addEmployee, updateEmployee, findEmployeeByEmail } from "@/lib/sheets";
 import { hashPassword } from "@/lib/auth";
+
+// 權限檢查函數
+async function checkAdminPermission(
+  request: Request
+): Promise<{ success: boolean; message?: string; userEmail?: string }> {
+  try {
+    const body = await request.clone().json();
+    const { userEmail } = body;
+
+    if (!userEmail) {
+      return { success: false, message: "缺少用戶認證資訊" };
+    }
+
+    // 檢查是否為超級管理員
+    if (userEmail === "wesleyabctw.it@gmail.com") {
+      return { success: true, userEmail };
+    }
+
+    // 檢查是否為管理者角色的員工
+    const employee = await findEmployeeByEmail(userEmail);
+    if (!employee) {
+      return { success: false, message: "找不到用戶資訊" };
+    }
+
+    if (employee.role !== "管理者") {
+      return { success: false, message: "權限不足，只有管理者可以執行此操作" };
+    }
+
+    return { success: true, userEmail };
+  } catch {
+    return { success: false, message: "權限驗證失敗" };
+  }
+}
 
 export async function GET(request: Request) {
   try {
@@ -69,6 +102,12 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    // 權限檢查
+    const authCheck = await checkAdminPermission(request);
+    if (!authCheck.success) {
+      return NextResponse.json({ error: authCheck.message }, { status: 403 });
+    }
+
     const body = await request.json();
     const {
       name,
@@ -142,6 +181,12 @@ export async function POST(request: Request) {
 
 export async function PUT(request: Request) {
   try {
+    // 權限檢查
+    const authCheck = await checkAdminPermission(request);
+    if (!authCheck.success) {
+      return NextResponse.json({ error: authCheck.message }, { status: 403 });
+    }
+
     const body = await request.json();
     const {
       email,

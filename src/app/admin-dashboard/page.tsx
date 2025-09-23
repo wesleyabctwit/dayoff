@@ -137,7 +137,16 @@ export default function AdminDashboard() {
 
     const form = e.target as HTMLFormElement;
     const formData = new FormData(form);
+    // 獲取當前用戶的 email 作為認證資訊
+    const userEmail = localStorage.getItem("userEmail");
+    if (!userEmail) {
+      setError("無法獲取用戶認證資訊，請重新登入");
+      setLoading(false);
+      return;
+    }
+
     const data = {
+      userEmail, // 添加用戶認證資訊
       name: formData.get("name") as string,
       email: formData.get("email") as string,
       password: formData.get("password") as string, // 新增密碼欄位
@@ -189,7 +198,11 @@ export default function AdminDashboard() {
           setTab("employees");
         }
       } else {
-        setError(result.message || (isEditMode ? "更新失敗" : "新增失敗"));
+        setError(
+          result.error ||
+            result.message ||
+            (isEditMode ? "更新失敗" : "新增失敗")
+        );
       }
     } catch {
       setError("伺服器錯誤");

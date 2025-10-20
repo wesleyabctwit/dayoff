@@ -72,11 +72,7 @@ export default function EmployeeDashboard() {
   });
   const [profileMessage, setProfileMessage] = useState("");
 
-  // 獲取今天日期作為最小可選日期
-  const getTodayString = () => {
-    const today = new Date();
-    return today.toISOString().split("T")[0];
-  };
+  // 移除未使用的 getTodayString 函數，因為現在允許選擇過去日期
 
   // 驗證日期是否有效
   const validateDate = (dateString: string) => {
@@ -85,15 +81,7 @@ export default function EmployeeDashboard() {
       return true;
     }
 
-    const selectedDate = new Date(dateString);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    if (selectedDate < today) {
-      setDateError("請假日期不能選擇過去的日期");
-      return false;
-    }
-
+    // 移除過去日期限制，允許補填假單
     setDateError("");
     return true;
   };
@@ -350,11 +338,11 @@ export default function EmployeeDashboard() {
       return;
     }
 
-    // 驗證日期不能是過去的日期
-    if (!validateDate(form.date)) {
-      setLoading(false);
-      return;
-    }
+    // 移除過去日期驗證，允許補填假單
+    // if (!validateDate(form.date)) {
+    //   setLoading(false);
+    //   return;
+    // }
 
     // 驗證請假天數
     if (!validateDays(form.type, form.days)) {
@@ -771,7 +759,6 @@ export default function EmployeeDashboard() {
                         id="leave-date"
                         name="leave-date"
                         required
-                        min={getTodayString()}
                         value={form.date}
                         onChange={(e) => {
                           const newDate = e.target.value;

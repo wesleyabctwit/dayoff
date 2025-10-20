@@ -20,6 +20,7 @@ export async function GET(request: Request) {
     const month = url.searchParams.get("month");
     const status = url.searchParams.get("status");
     const type = url.searchParams.get("type");
+    const employeeName = url.searchParams.get("employeeName");
     let sortField = url.searchParams.get("sortField");
     let sortDirection = url.searchParams.get("sortDirection") as
       | "asc"
@@ -83,6 +84,13 @@ export async function GET(request: Request) {
     // 假別篩選
     if (type) {
       filteredRequests = filteredRequests.filter((req) => req.type === type);
+    }
+
+    // 姓名篩選
+    if (employeeName) {
+      filteredRequests = filteredRequests.filter((req) =>
+        req.employee.toLowerCase().includes(employeeName.toLowerCase())
+      );
     }
 
     // 排序

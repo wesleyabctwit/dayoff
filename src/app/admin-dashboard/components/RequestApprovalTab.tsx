@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { RequestItem, PaginationInfo } from "../types";
+import { RequestItem, PaginationInfo, EmployeeItem } from "../types";
 
 const RequestApprovalTab: React.FC = () => {
   const [requests, setRequests] = useState<RequestItem[]>([]);
   const [pagination, setPagination] = useState<PaginationInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [employees, setEmployees] = useState<EmployeeItem[]>([]);
 
   // 顯示錯誤訊息（如果有的話）
   if (error) {
@@ -18,6 +19,7 @@ const RequestApprovalTab: React.FC = () => {
   const [selectedMonth, setSelectedMonth] = useState("");
   const [selectedStatus, setSelectedStatus] = useState("pending"); // 預設顯示待審核
   const [selectedType, setSelectedType] = useState("");
+  const [selectedEmployeeName, setSelectedEmployeeName] = useState("");
 
   // 排序狀態
   const [sortField, setSortField] = useState("createdAt");
@@ -35,6 +37,8 @@ const RequestApprovalTab: React.FC = () => {
       if (selectedMonth) params.append("month", selectedMonth);
       if (selectedStatus) params.append("status", selectedStatus);
       if (selectedType) params.append("type", selectedType);
+      if (selectedEmployeeName)
+        params.append("employeeName", selectedEmployeeName);
       if (sortField) {
         params.append("sortField", sortField);
         params.append("sortDirection", sortDirection);
@@ -61,14 +65,29 @@ const RequestApprovalTab: React.FC = () => {
     selectedMonth,
     selectedStatus,
     selectedType,
+    selectedEmployeeName,
     sortField,
     sortDirection,
   ]);
 
+  // 載入員工清單
+  const fetchEmployees = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin-dashboard/employees");
+      if (!res.ok) throw new Error("載入員工資料失敗");
+      const data: EmployeeItem[] = await res.json();
+      setEmployees(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error("載入員工資料錯誤:", error);
+      setEmployees([]);
+    }
+  }, []);
+
   // 載入資料
   useEffect(() => {
     fetchRequests();
-  }, [fetchRequests]);
+    fetchEmployees();
+  }, [fetchRequests, fetchEmployees]);
 
   // 處理請假狀態變更
   const handleStatusChange = async (id: number, newStatus: string) => {
@@ -116,6 +135,8 @@ const RequestApprovalTab: React.FC = () => {
       setSelectedStatus(value);
     } else if (type === "type") {
       setSelectedType(value);
+    } else if (type === "employeeName") {
+      setSelectedEmployeeName(value);
     }
   };
 
@@ -130,6 +151,7 @@ const RequestApprovalTab: React.FC = () => {
     setSelectedMonth("");
     setSelectedStatus("");
     setSelectedType("");
+    setSelectedEmployeeName("");
     setCurrentPage(1);
   };
 
@@ -268,6 +290,24 @@ const RequestApprovalTab: React.FC = () => {
               <option value="育嬰假">育嬰假</option>
               <option value="產假">產假</option>
               <option value="婚假">婚假</option>
+            </select>
+          </div>
+
+          <div className="filter-group">
+            <label htmlFor="employee-name-filter">姓名：</label>
+            <select
+              id="employee-name-filter"
+              value={selectedEmployeeName}
+              onChange={(e) =>
+                handleFilterChange("employeeName", e.target.value)
+              }
+            >
+              <option value="">全部員工</option>
+              {employees.map((emp) => (
+                <option key={emp.email} value={emp.name}>
+                  {emp.name}
+                </option>
+              ))}
             </select>
           </div>
 

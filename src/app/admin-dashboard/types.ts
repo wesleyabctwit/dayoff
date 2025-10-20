@@ -20,6 +20,8 @@ export type OverviewActivity = {
   employee: string;
   action: string;
   status: "pending" | "approved" | "rejected" | string;
+  leaveDate?: string;
+  leaveType?: string;
 };
 
 export type OverviewResponse = {

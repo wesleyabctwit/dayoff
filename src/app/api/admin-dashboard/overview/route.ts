@@ -97,11 +97,27 @@ export async function GET(request: Request) {
       }
     };
 
+    // 格式化日期為台灣時區
+    const formatDate = (dateString: string) => {
+      try {
+        return new Date(dateString).toLocaleDateString("zh-TW", {
+          timeZone: "Asia/Taipei",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        });
+      } catch {
+        return "Invalid Date";
+      }
+    };
+
     const activities = paginatedRequests.map((r: LeaveRequestRow) => ({
       time: formatTime(r.created_at || r.date),
       employee: emailToName.get(r.employee_email) || r.employee_email,
       action: r.status === "approved" ? "請假申請已核准" : "提交請假申請",
       status: r.status,
+      leaveDate: formatDate(r.date),
+      leaveType: r.type || "-",
     }));
 
     // 分頁資訊

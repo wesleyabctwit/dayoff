@@ -154,6 +154,8 @@ const OverviewTab: React.FC<OverviewTabProps> = ({
                   <th>時間</th>
                   <th>員工</th>
                   <th>活動</th>
+                  <th>請假日期</th>
+                  <th>假別</th>
                   <th>狀態</th>
                 </tr>
               </thead>
@@ -165,6 +167,24 @@ const OverviewTab: React.FC<OverviewTabProps> = ({
                     </td>
                     <td>{a.employee}</td>
                     <td>{a.action}</td>
+                    <td style={{ fontFamily: "monospace", fontSize: "0.9rem" }}>
+                      {a.leaveDate || "-"}
+                    </td>
+                    <td>
+                      <span
+                        style={{
+                          padding: "0.2rem 0.5rem",
+                          borderRadius: "4px",
+                          fontSize: "0.8rem",
+                          fontWeight: "500",
+                          backgroundColor: "#e3f2fd",
+                          color: "#1565c0",
+                          border: "1px solid #bbdefb",
+                        }}
+                      >
+                        {a.leaveType || "-"}
+                      </span>
+                    </td>
                     <td>
                       <span
                         className={`status status-${a.status}`}

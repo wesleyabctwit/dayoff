@@ -474,23 +474,53 @@ export default function EmployeeDashboard() {
                 <h3>假期餘額</h3>
                 <div className="leave-balance-grid">
                   {overview.leaveBalances &&
-                    Object.entries(overview.leaveBalances).map(
-                      ([leaveType, balance]) => (
-                        <div key={leaveType} className="leave-balance-item">
-                          <div className="leave-balance-content">
-                            <div className="leave-type">{leaveType}</div>
-                            <div className="leave-details">
-                              <span className="remaining">
-                                {balance.remaining}
-                              </span>
-                              <span className="separator">/</span>
-                              <span className="total">{balance.total}</span>
-                              <span className="unit">天</span>
+                    (() => {
+                      // 定義假別顯示順序
+                      const leaveOrder = [
+                        "特休",
+                        "婚假",
+                        "產假",
+                        "喪假",
+                        "育嬰假",
+                        "補休",
+                      ];
+
+                      return leaveOrder.map((leaveType) => {
+                        const balance = overview.leaveBalances[leaveType];
+                        if (!balance) return null;
+
+                        return (
+                          <div key={leaveType} className="leave-balance-item">
+                            <div className="leave-balance-content">
+                              <div className="leave-type">{leaveType}</div>
+                              <div className="leave-details">
+                                {leaveType === "補休" ? (
+                                  // 補休只顯示剩餘天數
+                                  <>
+                                    <span className="remaining">
+                                      {balance.remaining}
+                                    </span>
+                                    <span className="unit">天</span>
+                                  </>
+                                ) : (
+                                  // 其他假別顯示 剩餘/總計 格式
+                                  <>
+                                    <span className="remaining">
+                                      {balance.remaining}
+                                    </span>
+                                    <span className="separator">/</span>
+                                    <span className="total">
+                                      {balance.total}
+                                    </span>
+                                    <span className="unit">天</span>
+                                  </>
+                                )}
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      )
-                    )}
+                        );
+                      });
+                    })()}
                 </div>
               </div>
               <div className="card">

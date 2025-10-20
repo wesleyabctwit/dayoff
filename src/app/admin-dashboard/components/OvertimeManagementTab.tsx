@@ -300,18 +300,41 @@ const OvertimeManagementTab: React.FC<OvertimeManagementTabProps> = ({
 
               <div className="form-group">
                 <label>參與員工</label>
-                <div className="participants-list">
-                  {employees.map((emp) => (
-                    <label key={emp.email}>
-                      <input
-                        type="checkbox"
-                        name="participants"
-                        value={emp.email}
-                      />
-                      {emp.name} ({emp.email})
-                    </label>
-                  ))}
-                </div>
+                {employees.length === 0 ? (
+                  <div
+                    style={{
+                      padding: "1rem",
+                      backgroundColor: "#fff3cd",
+                      border: "1px solid #ffeaa7",
+                      borderRadius: "4px",
+                      color: "#856404",
+                    }}
+                  >
+                    目前沒有可選擇的員工。請確認系統中有在職員工資料。
+                  </div>
+                ) : (
+                  <div className="participants-list">
+                    <div
+                      style={{
+                        fontSize: "0.9rem",
+                        color: "#666",
+                        marginBottom: "0.5rem",
+                      }}
+                    >
+                      共 {employees.length} 位在職員工可選擇
+                    </div>
+                    {employees.map((emp) => (
+                      <label key={emp.email}>
+                        <input
+                          type="checkbox"
+                          name="participants"
+                          value={emp.email}
+                        />
+                        {emp.name} ({emp.email})
+                      </label>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="form-group">

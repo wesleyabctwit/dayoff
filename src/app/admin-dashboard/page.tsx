@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import OverviewTab from "./components/OverviewTab";
 import EmployeeManagementTab from "./components/EmployeeManagementTab";
 import RequestApprovalTab from "./components/RequestApprovalTab";
@@ -92,6 +92,53 @@ export default function AdminDashboard() {
     }
   };
 
+  // 載入員工資料的函數（用於員工管理分頁）
+  const loadEmployeesWithFilters = useCallback(async () => {
+    const params = new URLSearchParams();
+    if (sortField) {
+      params.append("sortField", sortField);
+      params.append("sortDirection", sortDirection);
+    }
+    if (employeeFilters.status) {
+      params.append("status", employeeFilters.status);
+    }
+    if (employeeFilters.department) {
+      params.append("department", employeeFilters.department);
+    }
+
+    try {
+      const res = await fetch(
+        `/api/admin-dashboard/employees?${params.toString()}`
+      );
+      if (!res.ok) throw new Error("載入失敗");
+      const data: EmployeeItem[] = await res.json();
+      setEmployees(Array.isArray(data) ? data : []);
+    } catch {
+      setEmployees([]);
+      setError("載入失敗");
+    }
+  }, [sortField, sortDirection, employeeFilters]);
+
+  // 載入所有在職員工資料的函數（用於補休管理分頁）
+  const loadAllActiveEmployees = useCallback(async () => {
+    const params = new URLSearchParams();
+    params.append("status", "在職"); // 只載入在職員工
+    params.append("sortField", "name");
+    params.append("sortDirection", "asc");
+
+    try {
+      const res = await fetch(
+        `/api/admin-dashboard/employees?${params.toString()}`
+      );
+      if (!res.ok) throw new Error("載入失敗");
+      const data: EmployeeItem[] = await res.json();
+      setEmployees(Array.isArray(data) ? data : []);
+    } catch {
+      setEmployees([]);
+      setError("載入失敗");
+    }
+  }, []);
+
   // 依分頁載入資料
   useEffect(() => {
     setError("");
@@ -99,35 +146,15 @@ export default function AdminDashboard() {
     if (tab === "overview") {
       loadOverviewData();
     } else if (tab === "employees") {
-      const params = new URLSearchParams();
-      if (sortField) {
-        params.append("sortField", sortField);
-        params.append("sortDirection", sortDirection);
-      }
-      if (employeeFilters.status) {
-        params.append("status", employeeFilters.status);
-      }
-      if (employeeFilters.department) {
-        params.append("department", employeeFilters.department);
-      }
-
-      fetch(`/api/admin-dashboard/employees?${params.toString()}`)
-        .then((res) => {
-          if (!res.ok) throw new Error("載入失敗");
-          return res.json();
-        })
-        .then((data: EmployeeItem[]) =>
-          setEmployees(Array.isArray(data) ? data : [])
-        )
-        .catch(() => {
-          setEmployees([]);
-          setError("載入失敗");
-        })
-        .finally(() => setLoading(false));
+      // 員工管理分頁：使用過濾條件載入員工資料
+      loadEmployeesWithFilters().finally(() => setLoading(false));
+    } else if (tab === "overtime") {
+      // 補休管理分頁：載入所有在職員工
+      loadAllActiveEmployees().finally(() => setLoading(false));
     } else {
       setLoading(false);
     }
-  }, [tab, sortField, sortDirection, employeeFilters]);
+  }, [tab, loadEmployeesWithFilters, loadAllActiveEmployees]);
 
   // 處理新增員工表單提交
   const addEmployee = async (e: React.FormEvent) => {

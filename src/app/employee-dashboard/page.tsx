@@ -31,6 +31,15 @@ type HistoryItem = {
   status: "pending" | "approved" | "rejected" | string;
 };
 
+type OvertimeHistoryItem = {
+  id: string;
+  name: string;
+  date: string;
+  hours: string;
+  description: string;
+  created_at?: string;
+};
+
 type LeaveForm = {
   date: string;
   period: string;
@@ -43,6 +52,9 @@ export default function EmployeeDashboard() {
   const [tab, setTab] = useState("overview");
   const [overview, setOverview] = useState<OverviewResponse | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [overtimeHistory, setOvertimeHistory] = useState<OvertimeHistoryItem[]>(
+    []
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [userName, setUserName] = useState("員工");
@@ -175,6 +187,18 @@ export default function EmployeeDashboard() {
       )
         .then((res) => res.json())
         .then((data: OverviewResponse) => setOverview(data))
+        .catch(() => setError("載入失敗"))
+        .finally(() => setLoading(false));
+    } else if (tab === "overtime") {
+      fetch(
+        `/api/employee-dashboard/overtime-history?email=${encodeURIComponent(
+          userEmail
+        )}`
+      )
+        .then((res) => res.json())
+        .then((data: { activities: OvertimeHistoryItem[] }) =>
+          setOvertimeHistory(data.activities || [])
+        )
         .catch(() => setError("載入失敗"))
         .finally(() => setLoading(false));
     } else if (tab === "history") {
@@ -434,6 +458,12 @@ export default function EmployeeDashboard() {
             onClick={() => setTab("history")}
           >
             請假紀錄
+          </button>
+          <button
+            className={`nav-tab${tab === "overtime" ? " active" : ""}`}
+            onClick={() => setTab("overtime")}
+          >
+            補假紀錄
           </button>
         </div>
         <div
@@ -932,6 +962,79 @@ export default function EmployeeDashboard() {
                     </div>
                   )}
                 </form>
+              </div>
+            </div>
+          )}
+          {/* 補假紀錄頁面 */}
+          {tab === "overtime" && !loading && (
+            <div id="overtime" className="tab-content">
+              <div className="card">
+                <h3>補假紀錄</h3>
+                <div className="table-container">
+                  {overtimeHistory.length === 0 ? (
+                    <div
+                      style={{
+                        textAlign: "center",
+                        padding: "2rem",
+                        color: "#666",
+                        backgroundColor: "#f8f9fa",
+                        borderRadius: "8px",
+                      }}
+                    >
+                      尚無補假紀錄
+                    </div>
+                  ) : (
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>活動名稱</th>
+                          <th>活動日期</th>
+                          <th>補休天數</th>
+                          <th>活動描述</th>
+                          <th>建立時間</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {overtimeHistory.map((activity) => (
+                          <tr key={activity.id}>
+                            <td>{activity.name}</td>
+                            <td>{activity.date}</td>
+                            <td>
+                              <span
+                                style={{
+                                  padding: "0.2rem 0.5rem",
+                                  borderRadius: "4px",
+                                  fontSize: "0.8rem",
+                                  fontWeight: "500",
+                                  backgroundColor: "#e3f2fd",
+                                  color: "#1565c0",
+                                  border: "1px solid #bbdefb",
+                                }}
+                              >
+                                {activity.hours} 天
+                              </span>
+                            </td>
+                            <td>{activity.description || "-"}</td>
+                            <td>
+                              {activity.created_at
+                                ? new Date(activity.created_at).toLocaleString(
+                                    "zh-TW",
+                                    {
+                                      year: "numeric",
+                                      month: "2-digit",
+                                      day: "2-digit",
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                    }
+                                  )
+                                : "-"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
               </div>
             </div>
           )}

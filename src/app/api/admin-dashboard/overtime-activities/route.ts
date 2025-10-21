@@ -29,6 +29,14 @@ export async function GET(request: Request) {
       list = list.filter((a) => (a.date || "").startsWith(prefix));
     } else if (year) {
       list = list.filter((a) => (a.date || "").startsWith(year));
+    } else if (month) {
+      // 只有月份時，篩選所有包含該月份的記錄
+      const monthStr = month.padStart(2, "0");
+      list = list.filter((a) => {
+        const date = a.date || "";
+        // 匹配格式: YYYY-MM 或 YYYY-MM-DD
+        return date.includes(`-${monthStr}`);
+      });
     }
 
     const activitiesWithNames = list.map((activity) => {

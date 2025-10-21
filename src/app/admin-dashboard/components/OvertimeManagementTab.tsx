@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { OvertimeActivity, EmployeeItem } from "../types";
 
 interface OvertimeManagementTabProps {
@@ -17,10 +17,8 @@ const OvertimeManagementTab: React.FC<OvertimeManagementTabProps> = ({
   const [editingOvertimeId, setEditingOvertimeId] = useState<string | null>(
     null
   );
-
-  useEffect(() => {
-    refreshOvertimeActivitiesWithFilter("", "");
-  }, []);
+  const [selectedYear, setSelectedYear] = useState("");
+  const [selectedMonth, setSelectedMonth] = useState("");
 
   // 格式化日期時間
   const formatDateTime = (isoString?: string) => {
@@ -39,64 +37,47 @@ const OvertimeManagementTab: React.FC<OvertimeManagementTabProps> = ({
   };
 
   // 重新載入補休活動清單
-  const refreshOvertimeActivities = async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const yearSel = document.getElementById(
-        "overtime-year"
-      ) as HTMLSelectElement | null;
-      const monthSel = document.getElementById(
-        "overtime-month"
-      ) as HTMLSelectElement | null;
-      const year = yearSel?.value || "";
-      const month = monthSel?.value || "";
+  const refreshOvertimeActivities = useCallback(
+    async (year: string = "", month: string = "") => {
+      setLoading(true);
+      setError("");
+      try {
+        const params = new URLSearchParams();
+        if (year) params.append("year", year);
+        if (month) params.append("month", month);
 
-      const params = new URLSearchParams();
-      if (year) params.append("year", year);
-      if (month) params.append("month", month);
+        const res = await fetch(
+          `/api/admin-dashboard/overtime-activities${
+            params.toString() ? `?${params.toString()}` : ""
+          }`
+        );
+        if (!res.ok) throw new Error("載入失敗");
+        const data: OvertimeActivity[] = await res.json();
+        setOvertimeActivities(Array.isArray(data) ? data : []);
+      } catch {
+        setOvertimeActivities([]);
+        setError("載入失敗");
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
 
-      const res = await fetch(
-        `/api/admin-dashboard/overtime-activities${
-          params.toString() ? `?${params.toString()}` : ""
-        }`
-      );
-      if (!res.ok) throw new Error("載入失敗");
-      const data: OvertimeActivity[] = await res.json();
-      setOvertimeActivities(Array.isArray(data) ? data : []);
-    } catch {
-      setOvertimeActivities([]);
-      setError("載入失敗");
-    } finally {
-      setLoading(false);
-    }
+  useEffect(() => {
+    refreshOvertimeActivities();
+  }, [refreshOvertimeActivities]);
+
+  // 處理篩選確認
+  const handleFilterConfirm = () => {
+    refreshOvertimeActivities(selectedYear, selectedMonth);
   };
 
-  // 依指定過濾條件重新載入
-  const refreshOvertimeActivitiesWithFilter = async (
-    year: string,
-    month: string
-  ) => {
-    setLoading(true);
-    setError("");
-    try {
-      const params = new URLSearchParams();
-      if (year) params.append("year", year);
-      if (month) params.append("month", month);
-      const res = await fetch(
-        `/api/admin-dashboard/overtime-activities${
-          params.toString() ? `?${params.toString()}` : ""
-        }`
-      );
-      if (!res.ok) throw new Error("載入失敗");
-      const data: OvertimeActivity[] = await res.json();
-      setOvertimeActivities(Array.isArray(data) ? data : []);
-    } catch {
-      setOvertimeActivities([]);
-      setError("載入失敗");
-    } finally {
-      setLoading(false);
-    }
+  // 清除篩選條件
+  const handleFilterClear = () => {
+    setSelectedYear("");
+    setSelectedMonth("");
+    refreshOvertimeActivities("", "");
   };
 
   // 處理新增活動加班
@@ -377,24 +358,21 @@ const OvertimeManagementTab: React.FC<OvertimeManagementTabProps> = ({
             marginBottom: "12px",
             display: "flex",
             gap: "12px",
-            alignItems: "center",
+            alignItems: "flex-end",
+            flexWrap: "wrap",
           }}
         >
           <div className="filter-group">
-            <label htmlFor="overtime-year">年份：</label>
+            <label
+              htmlFor="overtime-year"
+              style={{ display: "block", marginBottom: "4px" }}
+            >
+              年份：
+            </label>
             <select
               id="overtime-year"
-              onChange={(e) =>
-                refreshOvertimeActivitiesWithFilter(
-                  e.target.value,
-                  (
-                    document.getElementById(
-                      "overtime-month"
-                    ) as HTMLSelectElement
-                  )?.value || ""
-                )
-              }
-              defaultValue=""
+              value={selectedYear}
+              onChange={(e) => setSelectedYear(e.target.value)}
             >
               <option value="">全部年份</option>
               {(() => {
@@ -417,20 +395,16 @@ const OvertimeManagementTab: React.FC<OvertimeManagementTabProps> = ({
             </select>
           </div>
           <div className="filter-group">
-            <label htmlFor="overtime-month">月份：</label>
+            <label
+              htmlFor="overtime-month"
+              style={{ display: "block", marginBottom: "4px" }}
+            >
+              月份：
+            </label>
             <select
               id="overtime-month"
-              onChange={(e) =>
-                refreshOvertimeActivitiesWithFilter(
-                  (
-                    document.getElementById(
-                      "overtime-year"
-                    ) as HTMLSelectElement
-                  )?.value || "",
-                  e.target.value
-                )
-              }
-              defaultValue=""
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
             >
               <option value="">全部月份</option>
               {Array.from({ length: 12 }, (_, i) => {
@@ -443,6 +417,21 @@ const OvertimeManagementTab: React.FC<OvertimeManagementTabProps> = ({
               })}
             </select>
           </div>
+          <button
+            className="btn btn-primary"
+            onClick={handleFilterConfirm}
+            disabled={loading}
+            style={{ marginRight: "8px" }}
+          >
+            篩選
+          </button>
+          <button
+            className="btn btn-secondary"
+            onClick={handleFilterClear}
+            disabled={loading}
+          >
+            清除
+          </button>
         </div>
 
         <div className="table-container">
